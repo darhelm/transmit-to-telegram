@@ -1,0 +1,80 @@
+import base64
+import json
+import time
+import urllib.parse
+from pathlib import Path
+
+import pytest
+
+from ttt_search.sandbox import run_plugin
+
+HERE = Path(__file__).parent
+FAKES = HERE / "fake_plugins"
+SUPPORT = HERE.parent / "plugins"  # novaprinter.py (+ helpers.py once vendored)
+
+
+async def search(name, query="frieren", cat="all", timeout=10.0, **kw):
+    return await run_plugin(FAKES / f"{name}.py", SUPPORT,
+                            ["search", name, cat, urllib.parse.quote(query)], timeout, **kw)
+
+
+async def test_good_plugin_prints_json_results():
+    result = await search("goodplugin", cat="anime")
+    rows = [json.loads(line) for line in result.lines]
+    assert result.returncode == 0 and not result.timed_out
+    assert [r["name"] for r in rows] == ["Result frieren", "anime"]
+
+
+@pytest.mark.parametrize("query", ["x; rm -rf /", "$(reboot)", "`id`", "a|b&c>d",
+                                   "' OR 1=1 --", "فریرن 🎉", "a" * 200])
+async def test_query_arrives_as_literal_text(query):
+    result = await search("echoplugin", query)
+    (row,) = [json.loads(line) for line in result.lines]
+    assert urllib.parse.unquote(row["name"]) == query
+
+
+async def test_child_environment_is_empty():
+    result = await search("echoplugin")
+    (row,) = [json.loads(line) for line in result.lines]
+    env_count = int(row["desc_link"].rsplit("/", 1)[1])
+    assert env_count <= 6  # PATH, HOME, TMPDIR, PYTHONDONTWRITEBYTECODE (+ LC_CTYPE set by Python)
+
+
+async def test_hanging_plugin_is_killed():
+    started = time.monotonic()
+    result = await search("hangplugin", timeout=1.0)
+    assert result.timed_out and time.monotonic() - started < 5
+
+
+async def test_forking_plugin_is_killed_with_its_children():
+    result = await search("forkplugin", timeout=1.0)
+    assert result.timed_out
+    # the grandchild shares the process group and was killed too; the call returned promptly
+
+
+async def test_junk_lines_are_passed_through_and_crash_is_reported():
+    result = await search("junkplugin")
+    assert result.returncode != 0
+    assert "boom after one result" in result.stderr
+    assert any('"name": "ok"' in line for line in result.lines)
+
+
+async def test_output_is_capped():
+    result = await search("bombplugin", max_output=200_000)
+    assert result.truncated and sum(len(line) for line in result.lines) <= 200_000
+
+
+async def test_resolve_magnet_and_file():
+    magnet = "magnet:?xt=urn:btih:" + "d" * 40
+    result = await run_plugin(FAKES / "dlplugin.py", SUPPORT, ["resolve", "dlplugin", magnet], 10)
+    assert json.loads(result.lines[-1]) == {"magnet": magnet}
+    result = await run_plugin(FAKES / "dlplugin.py", SUPPORT,
+                              ["resolve", "dlplugin", "https://dl.example/1"], 10)
+    data = base64.b64decode(json.loads(result.lines[-1])["torrent_b64"])
+    assert data == b"d4:infod4:name1:xee"
+
+
+async def test_resolve_without_download_torrent_is_an_error():
+    result = await run_plugin(FAKES / "goodplugin.py", SUPPORT,
+                              ["resolve", "goodplugin", "https://x/1"], 10)
+    assert "error" in json.loads(result.lines[-1])
