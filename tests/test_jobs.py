@@ -6,9 +6,9 @@ import types
 import zipfile
 from dataclasses import replace
 from itertools import count
-from pathlib import Path
 
 import pytest
+from telethon import types as tl
 
 # jobs.py imports the real engine module; the fake engine below replaces its behavior,
 # so a placeholder is enough where libtorrent isn't installed.
@@ -44,6 +44,12 @@ class FakeClient:
         self.files: list[tuple[int, str]] = []
         self.deleted: list[int] = []
         self.fail_uploads = 0
+        self.parts: dict[int, dict[int, bytes]] = {}  # file_id -> part index -> bytes
+
+    async def __call__(self, request):
+        """Accept upload.saveFilePart / saveBigFilePart like Telegram does."""
+        self.parts.setdefault(request.file_id, {})[request.file_part] = request.bytes
+        return True
 
     async def send_message(self, chat_id, text, **kwargs):
         msg = Msg(next(self._ids))
@@ -56,17 +62,20 @@ class FakeClient:
     async def delete_messages(self, chat_id, ids):
         self.deleted.extend(ids)
 
-    async def send_file(self, chat_id, file, force_document=True, progress_callback=None):
+    async def send_file(self, chat_id, file, force_document=True, **kwargs):
         if self.fail_uploads:
             self.fail_uploads -= 1
             raise ConnectionError("network down")
-        name = file if isinstance(file, str) else f"ref:{file.name}"
-        if isinstance(file, str):
-            data = Path(file).read_bytes()
+        if isinstance(file, (tl.InputFile, tl.InputFileBig)):  # uploaded by our uploader
+            parts = self.parts.pop(file.id)
+            assert sorted(parts) == list(range(file.parts)), "missing parts"
+            data = b"".join(parts[i] for i in range(file.parts))
+            name = file.name
+            (attr,) = kwargs["attributes"]
+            assert attr.file_name == name
             self.files.append((chat_id, name, data))
-            if progress_callback:
-                await progress_callback(len(data), len(data))
-        else:
+        else:  # re-send of an already uploaded document
+            name = f"ref:{file.name}"
             self.files.append((chat_id, name, b""))
         return Msg(next(self._ids), media=types.SimpleNamespace(
             document=types.SimpleNamespace(name=name.rsplit("/", 1)[-1])))
@@ -327,3 +336,71 @@ async def test_declining_the_new_request_restarts_the_keep_timer(env):
     assert kept.expires_at is not None and env.jobs.kept[HASH_A] is kept
     assert (env.cfg.downloads_dir / str(old.id)).exists()
     assert "stays on the server" in env.client.texts[new.status_msg]
+
+
+def age(path, seconds):
+    """Make path (and everything under it) look `seconds` old."""
+    import os
+    import time
+
+    stamp = time.time() - seconds
+    for p in [path, *path.rglob("*")]:
+        os.utime(p, (stamp, stamp), follow_symlinks=False)
+
+
+async def test_restart_keeps_recent_interrupted_download(env):
+    root = env.cfg.downloads_dir
+    recent = await env.db.create_job(10, 10, HASH_A, "downloading")
+    old = await env.db.create_job(20, 20, HASH_B, "uploading")
+    for job_id in (recent, old):
+        (root / str(job_id) / "Show").mkdir(parents=True)
+        (root / str(job_id) / "Show" / "ep1.mkv").write_bytes(b"x" * 1000)
+        await env.cleaner.track_path(f"files:{job_id}", root / str(job_id))
+    (root / f"{recent}.out").mkdir()
+    (root / ".probe").mkdir()
+    age(root / str(old), 600)
+
+    await env.jobs.recover()
+
+    assert sorted(p.name for p in root.iterdir()) == [str(recent)]
+    kept = env.jobs.kept[HASH_A]
+    assert kept.job_id == recent and kept.expires_at > 0
+    assert env.storage.held_by(recent) > 0
+    texts = list(env.client.texts.values())
+    assert any("stays on the server" in text for text in texts)  # recent one: resumable
+    assert any("send the torrent again" in text for text in texts)  # old one: gone
+
+    # sending the same torrent again continues from the kept files
+    job = await submit(env, 10, HASH_A)
+    await run_to_end(env, job)
+    assert job.state == JobState.DONE and env.engine.found_existing == [True]
+
+
+async def test_restart_deletes_kept_files_after_the_keep_time(env):
+    root = env.cfg.downloads_dir
+    job_id = await env.db.create_job(10, 10, HASH_A, "downloading")
+    (root / str(job_id)).mkdir()
+    (root / str(job_id) / "f").write_bytes(b"x")
+    await env.jobs.recover()
+    await env.cleaner.schedule(f"files:{job_id}", -1)
+    await env.cleaner.tick()
+    assert not (root / str(job_id)).exists()
+    assert HASH_A not in env.jobs.kept and env.storage.held_by(job_id) == 0
+
+
+async def test_sweep_deletes_only_old_unowned_files(env):
+    root = env.cfg.downloads_dir
+    active = await submit(env, 10)  # a live job: its folder must survive
+    await until(lambda: active.state == JobState.AWAITING)
+    (root / str(active.id)).mkdir()
+    (root / "999").mkdir()  # orphan, old
+    (root / "998").mkdir()  # orphan, recent
+    (root / ".probe" / "997").mkdir(parents=True)  # orphan probe, old
+    for p in (root / str(active.id), root / "999", root / ".probe" / "997"):
+        age(p, 600)
+
+    removed = await env.jobs.sweep_orphans()
+
+    assert sorted(p.name for p in removed) == ["997", "999"]
+    assert (root / str(active.id)).exists() and (root / "998").exists()
+    await run_to_end(env, active, confirm=False)

@@ -175,7 +175,8 @@ class Database:
         allowed = {"name", "total_bytes", "state", "down_bps", "up_bps", "finished_at"}
         if not fields or not set(fields) <= allowed:
             raise ValueError(f"bad job fields: {fields}")
-        cols = ", ".join(f"{k} = ?" for k in fields)
+        # Column names come only from the allow-list above; values are bound parameters.
+        cols = ", ".join(f"{column} = ?" for column in fields)
         await self._write(f"UPDATE jobs SET {cols} WHERE id = ?", (*fields.values(), job_id))
 
     async def average_speeds(self, sample: int = 5) -> tuple[float | None, float | None]:
@@ -188,6 +189,16 @@ class Database:
         ) as cur:
             row = await cur.fetchone()
         return (row[0], row[1]) if row else (None, None)
+
+    async def job_info_hash(self, job_id: int) -> str | None:
+        async with self.conn.execute("SELECT info_hash FROM jobs WHERE id = ?", (job_id,)) as cur:
+            row = await cur.fetchone()
+        return row[0] if row else None
+
+    async def cleanup_paths(self) -> set[str]:
+        """Paths still waiting in the delete schedule."""
+        async with self.conn.execute("SELECT path FROM cleanup WHERE path IS NOT NULL") as cur:
+            return {row[0] async for row in cur}
 
     async def fail_unfinished_jobs(self) -> list[tuple[int, int, int]]:
         """Mark jobs interrupted by a restart as failed. Returns (job_id, user_id, chat_id)."""

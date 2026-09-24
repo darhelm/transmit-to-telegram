@@ -3,7 +3,7 @@
 A Telegram bot that downloads torrents on your server and sends the files to you in Telegram.
 
 1. Send the bot a **magnet link**, a **link to a .torrent file**, or a **.torrent file**.
-2. The bot checks the torrent: its size, whether it fits on the server, and whether it contains unsafe file types. It then tells you how big it is and roughly how long it will take.
+2. The bot checks the torrent: its size, whether it fits on the server, and whether it contains unsafe file types. It then tells you how big it is and roughly how long the download and the upload to Telegram will take.
 3. You press **Download** (or **Cancel**).
 4. The bot downloads the torrent and sends it to you:
    - a single file up to 2 GB → sent as-is
@@ -101,7 +101,9 @@ All settings are in `.env`. `.env.example` documents each one. The ones you're m
 - **Magnet link with no peers:** gives up after `METADATA_TIMEOUT_SEC` and tells the user.
 - **No reply to the confirmation:** cancelled after `CONFIRM_TIMEOUT_SEC`.
 - **Admin lowers the storage limit:** queued downloads that no longer fit are removed from the queue, and their users are told.
-- **Bot restarts mid-download:** the download is stopped, the user is asked to send it again, and any pending chat and file deletions still happen.
+- **Bot restarts mid-download:** the download stops, and the user is told. Files that changed in the last 5 minutes are kept, so sending the same torrent again continues from them. Older leftovers are deleted, and pending chat and file deletions still happen.
+- **Leftover files:** once a minute the bot deletes anything in its download folder that no job owns and that hasn't changed in 5 minutes. Files of running jobs, including uploads in progress, are never touched.
+- **Uploads:** up to 8 parts of a file are sent to Telegram at once, which is roughly twice as fast as one at a time. Each part is retried on errors, and Telegram's rate limits are respected. The progress message shows the speed and the time left.
 
 ## Security
 
@@ -110,6 +112,7 @@ All settings are in `.env`. `.env.example` documents each one. The ones you're m
 - By default no ports are opened. UPnP, NAT-PMP and local peer discovery are off, so the bot doesn't touch your router or LAN. Nothing is seeded after a download finishes.
 - Links to `.torrent` files are only fetched from public addresses. Private, loopback and link-local addresses (including cloud metadata endpoints) are refused, including after redirects. Files are capped at 5 MB and must be real torrents.
 - Torrents are rejected if they contain blocked file types, symlinks, or paths that try to escape the download folder.
+- User-supplied text (torrent names, links, Telegram names) only ever reaches SQLite as bound parameters, never as part of the SQL. Tests check this with hostile inputs, and a guard test fails if a query is ever built from a value.
 - `.env` holds your bot token and API hash. `make env` makes it readable by you only. Don't commit it (it's in `.gitignore`).
 
 ## Development
@@ -123,6 +126,7 @@ The code is in `src/ttt/`:
 | `scheduling.py` | Queue decisions and start-time estimates (pure functions) |
 | `storage.py` | Space needed per job, limits, reservations |
 | `packager.py` | Raw file / zip / streamed `name_partNN.zip` parts |
+| `uploader.py` | Parallel part uploads to Telegram |
 | `cleanup.py` | Saved schedule of chat messages and files to delete |
 | `torrent/` | Input validation, safe `.torrent` URL fetching, libtorrent engine |
 | `db.py` | SQLite (users, settings, jobs, pending deletions) |

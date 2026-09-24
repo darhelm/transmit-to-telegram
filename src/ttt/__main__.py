@@ -46,6 +46,7 @@ async def main() -> None:
     background = [
         asyncio.create_task(cleaner.run(), name="cleanup"),
         asyncio.create_task(jobs.run_queue_ticker(), name="queue"),
+        asyncio.create_task(jobs.run_orphan_sweeper(), name="sweeper"),
     ]
 
     stop = asyncio.Event()

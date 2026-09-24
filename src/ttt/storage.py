@@ -76,6 +76,21 @@ def disk_usage_of(root: Path) -> int:
     return total
 
 
+def last_modified(root: Path) -> float:
+    """Newest modification time of root or anything under it (0 if it's gone)."""
+    try:
+        newest = os.lstat(root).st_mtime
+    except OSError:
+        return 0.0
+    for dirpath, dirs, names in os.walk(root):
+        for name in dirs + names:
+            try:
+                newest = max(newest, os.lstat(os.path.join(dirpath, name)).st_mtime)
+            except OSError:
+                continue
+    return newest
+
+
 @dataclass(frozen=True)
 class Snapshot:
     limit: int | None

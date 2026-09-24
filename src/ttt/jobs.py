@@ -18,6 +18,7 @@ import asyncio
 import concurrent.futures
 import logging
 import math
+import mimetypes
 import os
 import time
 import uuid
@@ -26,7 +27,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
-from telethon import Button, TelegramClient, errors
+from telethon import Button, TelegramClient, errors, types
 
 from . import fmt
 from .cleanup import Cleaner
@@ -40,12 +41,15 @@ from .storage import (
     MODE_SPLIT,
     Storage,
     decide_mode,
+    disk_usage_of,
+    last_modified,
     payload_size,
     required_bytes,
     zip_overhead,
 )
 from .torrent.engine import Engine, MetadataTimeout, TorrentMeta
 from .torrent.validate import InvalidTorrent, TorrentSource, check_contents
+from .uploader import UploadError, upload_file
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +58,7 @@ UPLOAD_ATTEMPTS = 3
 RETRY_BACKOFF = 5.0  # seconds, multiplied by the attempt number
 EDIT_EVERY = 5.0
 QUEUE_TICK = 30.0
+SWEEP_EVERY = 60.0
 STARVATION_AFTER = 30 * 60.0
 PAUSED = 24 * 3600.0  # "don't delete yet" while a re-send is in progress
 
@@ -115,7 +120,10 @@ class Job:
     # progress, for ETAs
     done_bytes: int = 0
     rate: float = 0.0
-    upload_left: int = 0
+    upload_left: int = 0  # bytes still to upload for the whole job
+    upload_total: int = 0  # expected bytes to upload (file, zip or all parts)
+    uploaded: int = 0  # bytes of files/parts already fully uploaded
+    upload_started: float = 0.0
     down_bps: float = 0.0
     up_bps: float = 0.0
     cleanup_at: float | None = None  # when its files get deleted
@@ -210,6 +218,12 @@ class JobManager:
 
     def _cancel_buttons(self, job: Job):
         return [[Button.inline(t(job.lang, "btn_cancel"), f"job:x:{job.id}".encode())]]
+
+    def _upload_total(self, job: Job) -> int:
+        """Bytes that will be uploaded: the file itself, or the zip (in one or more parts)."""
+        assert job.meta is not None
+        payload = payload_size(job.meta.files)
+        return payload if job.mode == MODE_RAW else payload + zip_overhead(job.meta.files)
 
     def _estimated_parts(self, job: Job) -> int:
         assert job.meta is not None
@@ -349,7 +363,7 @@ class JobManager:
             raise JobError("err_too_large", need=fmt.size(job.need),
                            capacity=fmt.size(snap.capacity))
 
-        down_bps, _ = await self._speeds()
+        down_bps, up_bps = await self._speeds()
         payload = payload_size(meta.files)
         if job.mode == MODE_SPLIT:
             delivery = t(job.lang, "delivery_split", n=self._estimated_parts(job),
@@ -361,6 +375,7 @@ class JobManager:
         job.summary = t(job.lang, "summary", name=fmt.esc(meta.name), size=fmt.size(payload),
                         files=sum(1 for f in meta.files if not f.pad), seeds=meta.seeds,
                         peers=meta.peers, eta=fmt.duration(meta.total_size / down_bps, job.lang),
+                        up_eta=fmt.duration(self._upload_total(job) / up_bps, job.lang),
                         delivery=delivery)
         buttons = [[Button.inline(t(job.lang, "btn_confirm"), f"job:ok:{job.id}".encode()),
                     Button.inline(t(job.lang, "btn_cancel"), f"job:x:{job.id}".encode())]]
@@ -553,16 +568,17 @@ class JobManager:
         files = self._source_files(job, save)
         loop = asyncio.get_running_loop()
         documents: list = []
-        uploaded = 0
-        started = time.monotonic()
+        job.upload_total = self._upload_total(job)
+        job.upload_left = job.upload_total
+        job.uploaded = 0
+        job.upload_started = time.monotonic()
 
         async def upload(path: Path) -> None:
-            nonlocal uploaded
             msg = await self._upload_file(job, target, path)
             await self.cleaner.track(target.grp, target.chat_id, [msg.id])
             if msg.media is not None:
                 documents.append(msg.media.document)
-            uploaded += path.stat().st_size
+            job.uploaded += path.stat().st_size
 
         def on_part(path: Path, _number: int, _is_last: bool) -> None:
             # Runs in the packaging thread: block it until this part is uploaded.
@@ -582,37 +598,51 @@ class JobManager:
             )
         except concurrent.futures.CancelledError:
             raise JobCancelled from None
-        job.up_bps = uploaded / max(time.monotonic() - started, 1.0)
+        job.up_bps = job.uploaded / max(time.monotonic() - job.upload_started, 1.0)
         await self.db.update_job(job.id, up_bps=job.up_bps)
         return documents, (len(documents) if job.mode == MODE_SPLIT else 0)
+
+    def _upload_text(self, job: Job, lang: str, file_name: str, sent_in_file: int) -> str:
+        """Progress for the whole job (all parts), with speed and time left."""
+        done = job.uploaded + sent_in_file
+        total = max(job.upload_total, done)
+        job.upload_left = total - done
+        elapsed = time.monotonic() - job.upload_started
+        rate = done / elapsed if elapsed > 0 else 0.0
+        remaining = job.upload_left / rate if rate > 0 else None
+        frac = done / total if total else 0.0
+        return t(lang, "uploading", file=fmt.esc(file_name), bar=fmt.bar(frac),
+                 pct=int(100 * frac), done=fmt.size(done), total=fmt.size(total),
+                 rate=fmt.size(rate), eta=fmt.duration(remaining, lang))
 
     async def _upload_file(self, job: Job, target: Target, path: Path):
         last_edit = 0.0
 
-        async def progress(sent: int, total: int) -> None:
+        async def progress(sent: int, _total: int) -> None:
             nonlocal last_edit
-            job.upload_left = total - sent
+            job.upload_left = max(job.upload_total - job.uploaded - sent, 0)
             now = time.monotonic()
             if now - last_edit < EDIT_EVERY:
                 return
             last_edit = now
-            frac = sent / total if total else 0.0
-            text = t(target.lang, "uploading", file=fmt.esc(path.name), bar=fmt.bar(frac),
-                     pct=int(100 * frac), done=fmt.size(sent), total=fmt.size(total))
+            text = self._upload_text(job, target.lang, path.name, sent)
             await self._edit(target.chat_id, target.status_msg, text, self._cancel_buttons(job))
 
+        mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         for attempt in range(1, UPLOAD_ATTEMPTS + 1):
             if job.cancelled:
                 raise JobCancelled
             try:
+                uploaded = await upload_file(self.client, path, progress)
                 return await self.client.send_file(
-                    target.chat_id, str(path), force_document=True, progress_callback=progress
+                    target.chat_id, uploaded, force_document=True, mime_type=mime,
+                    attributes=[types.DocumentAttributeFilename(path.name)],
                 )
             except errors.FloodWaitError as exc:
                 if attempt == UPLOAD_ATTEMPTS:
                     raise JobError("upload_failed") from exc
                 await asyncio.sleep(exc.seconds + 1)
-            except (errors.RPCError, OSError, ConnectionError, TimeoutError) as exc:
+            except (UploadError, errors.RPCError, OSError, ConnectionError, TimeoutError) as exc:
                 log.warning("upload of %s failed (attempt %s): %s", path.name, attempt, exc)
                 if attempt == UPLOAD_ATTEMPTS:
                     raise JobError("upload_failed") from exc
@@ -771,16 +801,85 @@ class JobManager:
     # --- startup ------------------------------------------------------------
 
     async def recover(self) -> None:
-        """After a restart: fail interrupted jobs, schedule leftovers, wipe old files."""
-        for job_id, user_id, chat_id in await self.db.fail_unfinished_jobs():
+        """After a restart: fail interrupted jobs and sort out the files left on disk.
+
+        An interrupted download whose files changed within ``cancelled_keep`` is kept
+        like a cancelled one (sending the same torrent again continues it); everything
+        else left over is deleted.
+        """
+        root = self.cfg.downloads_dir
+        root.mkdir(parents=True, exist_ok=True)
+        interrupted = await self.db.fail_unfinished_jobs()
+        kept_jobs = await self._keep_recent_downloads({job_id for job_id, _, _ in interrupted})
+
+        for job_id, user_id, chat_id in interrupted:
             user = await self.db.get_user(user_id)
+            lang = user.lang if user else None
+            if job_id in kept_jobs:
+                text = t(lang, "restart_failed_kept",
+                         keep=fmt.duration(self.cfg.cancelled_keep, lang))
+            else:
+                text = t(lang, "restart_failed")
             try:
-                msg = await self._send(chat_id, t(user.lang if user else None, "restart_failed"))
+                msg = await self._send(chat_id, text)
                 await self.ephemeral(chat_id, [msg.id])
             except Exception:
                 log.warning("could not tell user %s about job %s", user_id, job_id)
         await self.db.schedule_unscheduled(time.time() + self.cfg.cleanup_delay)
+
+    async def _keep_recent_downloads(self, interrupted: set[int]) -> set[int]:
         root = self.cfg.downloads_dir
-        root.mkdir(parents=True, exist_ok=True)
-        for entry in root.iterdir():  # nothing is running yet, so all of it is stale
+        now = time.time()
+        kept_jobs: set[int] = set()
+        for entry in root.iterdir():
+            job_id = int(entry.name) if entry.name.isdigit() and entry.is_dir() else None
+            age = now - await asyncio.to_thread(last_modified, entry)
+            info_hash = await self.db.job_info_hash(job_id) if job_id in interrupted else None
+            if info_hash and age < self.cfg.cancelled_keep and info_hash not in self.kept:
+                left = self.cfg.cancelled_keep - age
+                self.kept[info_hash] = Kept(job_id, entry, now + left)
+                await self.cleaner.drop(files_grp(job_id))  # replace the unscheduled row
+                await self.cleaner.track_path(files_grp(job_id), entry)
+                await self.cleaner.schedule(files_grp(job_id), left)
+                self.storage.reserve(job_id, await asyncio.to_thread(disk_usage_of, entry))
+                kept_jobs.add(job_id)
+                log.info("keeping interrupted download of job %s for %.0fs", job_id, left)
+            else:  # finished, too old, half-made zip parts, probes, or unknown
+                await asyncio.to_thread(remove_tree, entry, root)
+        return kept_jobs
+
+    async def sweep_orphans(self) -> list[Path]:
+        """Delete download files nothing owns that haven't changed in ``cancelled_keep``.
+
+        Files of any job still known to the bot (downloading, uploading, waiting for
+        cleanup), kept cancelled downloads and scheduled deletions are never touched.
+        """
+        root = self.cfg.downloads_dir
+        if not root.is_dir():
+            return []
+        owned = {str(job_id) for job_id in self.jobs} | {f"{job_id}.out" for job_id in self.jobs}
+        owned |= {kept.save.name for kept in self.kept.values()}
+        owned |= {Path(p).name for p in await self.db.cleanup_paths()}
+        candidates = [e for e in root.iterdir() if e.name != ".probe"]
+        probes = root / ".probe"
+        if probes.is_dir():  # metadata probes: .probe/<job id>
+            candidates += list(probes.iterdir())
+        removed = []
+        now = time.time()
+        for entry in candidates:
+            if entry.name in owned:
+                continue
+            if now - await asyncio.to_thread(last_modified, entry) < self.cfg.cancelled_keep:
+                continue
             await asyncio.to_thread(remove_tree, entry, root)
+            removed.append(entry)
+            log.info("deleted leftover download files %s", entry.name)
+        return removed
+
+    async def run_orphan_sweeper(self) -> None:
+        while True:
+            await asyncio.sleep(SWEEP_EVERY)
+            try:
+                await self.sweep_orphans()
+            except Exception:
+                log.exception("leftover file sweep failed")
