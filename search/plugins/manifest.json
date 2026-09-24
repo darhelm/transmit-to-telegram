@@ -1,0 +1,1025 @@
+{
+  "plugins": [
+    {
+      "id": "Rutor",
+      "file": "Rutor.py",
+      "name": "Rutor",
+      "site": "https://rutor.info/",
+      "source": "https://raw.githubusercontent.com/imDMG/qBt_SE/master/engines/rutor.py",
+      "sha256": "1cf9c5c302ad8defbe6ddb90bcbdf56cc905b49517b9233618b0f5a252845913",
+      "categories": [
+        "all",
+        "movies",
+        "tv",
+        "music",
+        "games",
+        "anime",
+        "software",
+        "pictures",
+        "books"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "academictorrents",
+      "file": "academictorrents.py",
+      "name": "Academic Torrents",
+      "site": "https://academictorrents.com/",
+      "source": "https://raw.githubusercontent.com/LightDestory/qBittorrent-Search-Plugins/master/src/engines/academictorrents.py",
+      "sha256": "5a4e025814e1fc8ae97a6c267fb706e03976fef1b629cb63eeb9944ebd9b49d3",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "acgrip",
+      "file": "acgrip.py",
+      "name": "acgrip",
+      "site": "https://acg.rip",
+      "source": "https://raw.githubusercontent.com/nishizhen/qBit-search-plugins/main/acgrip.py",
+      "sha256": "81c51080d5610ea7eefcc2749355d15ac82174375245a1805294f733db4928a5",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "ali213",
+      "file": "ali213.py",
+      "name": "ali213.net",
+      "site": "http://down.ali213.net/",
+      "source": "https://raw.githubusercontent.com/hannsen/qbittorrent_search_plugins/master/ali213.py",
+      "sha256": "ca6167e6717896f4034fa14b1ad773b3ab613a643a6bd435b664788ab5a8022b",
+      "categories": [
+        "all",
+        "games",
+        "software"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "anidex",
+      "file": "anidex.py",
+      "name": "anidex.info",
+      "site": "https://anidex.info/",
+      "source": "https://raw.githubusercontent.com/nindogo/qbtSearchScripts/master/anidex.py",
+      "sha256": "79a66e01e573e2df4d5511f09c67ec3b341f47cd8aa2926b5adfa698562ab02e",
+      "categories": [
+        "all",
+        "music",
+        "games",
+        "anime",
+        "software",
+        "pictures",
+        "books"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "animetosho",
+      "file": "animetosho.py",
+      "name": "animetosho.org",
+      "site": "https://animetosho.org",
+      "source": "https://raw.githubusercontent.com/AlaaBrahim/qBitTorrent-animetosho-search-plugin/main/animetosho.py",
+      "sha256": "00f041833a06de3f32821101b06535f2bd2255f228a8aa40e0f8e91850bd73c9",
+      "categories": [
+        "all",
+        "anime"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "apachetorrent",
+      "file": "apachetorrent.py",
+      "name": "Apache Torrent",
+      "site": "https://apachetorrent.com",
+      "source": "https://gist.githubusercontent.com/bebetoh/3bb49cdf2b3718937b5446db1e4a4915/raw/1819e3ed75faa0da1571173a677081dc107054aa/apachetorrent.py",
+      "sha256": "528566aa9144ccfec70e862e0af9ebc51c794979f181ae7146b04bca9b5ec105",
+      "categories": [
+        "all",
+        "anime",
+        "movies",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "audiobookbay",
+      "file": "audiobookbay.py",
+      "name": "AudioBook Bay (ABB)",
+      "site": "http://theaudiobookbay.se/",
+      "source": "https://raw.githubusercontent.com/nklido/qBittorrent_search_engines/master/engines/audiobookbay.py",
+      "sha256": "a815c16da570e58b1eba211d4bd1fbee835dddcd9e7f9a1ac63d7becbf41cb5e",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "bitsearch",
+      "file": "bitsearch.py",
+      "name": "Bit Search",
+      "site": "https://bitsearch.to",
+      "source": "https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/bitsearch.py",
+      "sha256": "21b856f02ebcc28497a020539e80d347d5df5b6e2d6997d42cb5f9d90ab2a895",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "bt4gprx",
+      "file": "bt4gprx.py",
+      "name": "bt4gprx",
+      "site": "https://bt4gprx.com/",
+      "source": "https://raw.githubusercontent.com/TuckerWarlock/qbittorrent-search-plugins/main/bt4gprx.com/bt4gprx.py",
+      "sha256": "9c6cc2672592239c18f75d9c3c939d1f3e3b952a556fc196dc8fe3f8b18469ac",
+      "categories": [
+        "all",
+        "movies",
+        "tv",
+        "music",
+        "books",
+        "software"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "btdig",
+      "file": "btdig.py",
+      "name": "btdig",
+      "site": "https://www.btdig.com",
+      "source": "https://raw.githubusercontent.com/galaris/BTDigg-qBittorrent-plugin/main/btdig.py",
+      "sha256": "32ea79f5686fff4e3cea0f3fcd97bf1df9da16c29a64e5f742db8a055ce87d84",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "calidadtorrent",
+      "file": "calidadtorrent.py",
+      "name": "CalidadTorrent",
+      "site": "https://calidadtorrent.com",
+      "source": "https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/calidadtorrent.py",
+      "sha256": "6cf8c997c762c807d3d48fe966b7957e88d1a1d0ef747f138656348c517d53d0",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "cloudtorrents",
+      "file": "cloudtorrents.py",
+      "name": "CloudTorrents",
+      "site": "https://cloudtorrents.com",
+      "source": "https://raw.githubusercontent.com/elazar/qbittorrent-search-plugins/refs/heads/add-cloudtorrents-plugin/nova3/engines/cloudtorrents.py",
+      "sha256": "861485972efd8f442f289c80146e5d7b113c071667f07c2e2484d265859ba720",
+      "categories": [
+        "all",
+        "anime",
+        "software",
+        "books",
+        "games",
+        "movies",
+        "music",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "cpasbien",
+      "file": "cpasbien.py",
+      "name": "Cpasbien",
+      "site": "http://www.cpasbien.fr",
+      "source": "https://raw.githubusercontent.com/MarcBresson/cpasbien/master/src/cpasbien.py",
+      "sha256": "69884cfd0e78708f5227859bca9e310227c1a9507d5cd0d03e4992dfdb2c76e6",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "divxtotal",
+      "file": "divxtotal.py",
+      "name": "divxtotal",
+      "site": "https://divxtotal.wtf/",
+      "source": "https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/divxtotal.py",
+      "sha256": "cec809857e1087a13bf27f74a8f46d710ba8b353fec772f92fc011e8fc8746e9",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "dmhy",
+      "file": "dmhy.py",
+      "name": "DMHY",
+      "site": "https://share.dmhy.org",
+      "source": "https://raw.githubusercontent.com/ZH1637/dmhy/main/dmhy.py",
+      "sha256": "c09c07139f12d31d0b6d26bc62d2943ef8188cbe0451a3b433a697a7e9967bbe",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "dodi_repacks",
+      "file": "dodi_repacks.py",
+      "name": "DODI Repacks",
+      "site": "https://dodi-repacks.site/",
+      "source": "https://raw.githubusercontent.com/Bioux1/qbtSearchPlugins/main/dodi_repacks.py",
+      "sha256": "51b49a2c181088da532afa2fdd75b64e480d20f0d67c83076a1f85bc16bd8506",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "dontorrent",
+      "file": "dontorrent.py",
+      "name": "Dontorrent",
+      "site": "https://dontorrent.prof",
+      "source": "https://raw.githubusercontent.com/dangar16/dontorrent-plugin/main/dontorrent.py",
+      "sha256": "09bcbf582ce55c54d3605e711a2ba7456e71c9f27db7ec258280b187c4dcec21",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "elitetorrent",
+      "file": "elitetorrent.py",
+      "name": "Elitetorrent",
+      "site": "https://www.elitetorrent.com",
+      "source": "https://raw.githubusercontent.com/iordic/qbittorrent-search-plugins/master/engines/elitetorrent.py",
+      "sha256": "181186dbb86f5b3b817ac97d96169ea0c5b0d907a9ddb0cff204456a8014e994",
+      "categories": [
+        "all",
+        "movies",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "esmeraldatorrent",
+      "file": "esmeraldatorrent.py",
+      "name": "esmeraldatorrent",
+      "site": "https://esmeraldatorrent.com/",
+      "source": "https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/esmeraldatorrent.py",
+      "sha256": "1004b06f4bac2af34270fcecb29d81ca7b918f28bea6dadc710643360f528baf",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "eztvx",
+      "file": "eztvx.py",
+      "name": "EZTV",
+      "site": "https://eztvx.to",
+      "source": "https://raw.githubusercontent.com/DrPurp/eztvx-qbittorrent-plugin/main/eztvx.py",
+      "sha256": "07383109341fd035073f35ca3ddcd9095a407afcba8248b573419ae90759767a",
+      "categories": [
+        "all",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "fitgirl_repacks",
+      "file": "fitgirl_repacks.py",
+      "name": "FitGirl Repacks",
+      "site": "https://fitgirl-repacks.site/",
+      "source": "https://raw.githubusercontent.com/afalvarezsite/qbtFitGirl-search/main/fitgirl_repacks.py",
+      "sha256": "6e6c2ba27d0dbb9c99f9483e5430fe5fc96714d66dead164b914265677bb050e",
+      "categories": [
+        "all",
+        "games"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "glotorrents",
+      "file": "glotorrents.py",
+      "name": "GloTorrents",
+      "site": "https://glodls.to/",
+      "source": "https://raw.githubusercontent.com/LightDestory/qBittorrent-Search-Plugins/master/src/engines/glotorrents.py",
+      "sha256": "66f7ac3ec14f7739451d4614823f82acda619430dda59bb521c51f507b5966ca",
+      "categories": [
+        "all",
+        "movies",
+        "tv",
+        "music",
+        "games",
+        "anime",
+        "software",
+        "books",
+        "pictures"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "goggames",
+      "file": "goggames.py",
+      "name": "Gog-games",
+      "site": "https://gog-games.to",
+      "source": "https://raw.githubusercontent.com/tolotp/qbittorrent-search-plugins-de-busqueda/refs/heads/main/Plugins/goggames.py",
+      "sha256": "756bf172b89051f15f726618fc38cd3a44cb74a2a810a46ed2d1ed8fcbdb7642",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "kickasstorrents",
+      "file": "kickasstorrents.py",
+      "name": "Kickass Torrent",
+      "site": "https://katcr.to/",
+      "source": "https://raw.githubusercontent.com/LightDestory/qBittorrent-Search-Plugins/master/src/engines/kickasstorrents.py",
+      "sha256": "b3e9f714f06936a9185b3a54bd58a6f4230d13d1378d87012284f2955bf68d69",
+      "categories": [
+        "all",
+        "movies",
+        "tv",
+        "music",
+        "games",
+        "anime",
+        "software"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "linuxtracker",
+      "file": "linuxtracker.py",
+      "name": "Linux Tracker",
+      "site": "http://linuxtracker.org",
+      "source": "https://raw.githubusercontent.com/MadeOfMagicAndWires/qBit-plugins/6074a7cccb90dfd5c81b7eaddd3138adec7f3377/engines/linuxtracker.py",
+      "sha256": "1e0bd56b2146f8b12b5a966b3c26fb9668e43c20bff9a3551ee1ebc749093c87",
+      "categories": [
+        "all",
+        "software"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "magnetdl",
+      "file": "magnetdl.py",
+      "name": "MagnetDL with categories",
+      "site": "https://www.magnetdl.com",
+      "source": "https://Scare.ca/dl/qBittorrent/magnetdl.py",
+      "sha256": "a1cc2b920f1a9c94e902aa0361d1f57fcf372bb6a84c1f8c608e66c48f15f4e3",
+      "categories": [
+        "all",
+        "books",
+        "games",
+        "movies",
+        "music",
+        "software",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "maxitorrent",
+      "file": "maxitorrent.py",
+      "name": "MaxiTorrent",
+      "site": "https://atomixhq.com",
+      "source": "https://raw.githubusercontent.com/joseeloren/search-plugins/master/nova3/engines/maxitorrent.py",
+      "sha256": "7dfd624b206f74a4f65dbb47f430082dac580a75e8edb657ef6b90d576b485a0",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "mejortorrent",
+      "file": "mejortorrent.py",
+      "name": "MejorTorrent",
+      "site": "https://www36.mejortorrent.eu",
+      "source": "https://raw.githubusercontent.com/iordic/qbittorrent-search-plugins/master/engines/mejortorrent.py",
+      "sha256": "3ba2a8d31316970a05d933cdd563aa17ec3d4976cb355da24ed5e47834ff783a",
+      "categories": [
+        "all",
+        "movies",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "mikanani",
+      "file": "mikanani.py",
+      "name": "mikanani",
+      "site": "https://mikanime.tv",
+      "source": "https://raw.githubusercontent.com/Cc050511/qBit-search-plugins/main/mikanani.py",
+      "sha256": "6718aa913e7f244b4699835eec05cb91c9acdaaf741f6c3ef651fc348e383a52",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "mypornclub",
+      "file": "mypornclub.py",
+      "name": "My Porn Club",
+      "site": "https://myporn.club",
+      "source": "https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/mypornclub.py",
+      "sha256": "11aa1fdbe2e9ffa48aa0a89fa9115b6b7bc0fe979d6a99d58882ea9e2484558b",
+      "categories": [
+        "all"
+      ],
+      "adult": true,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "naranjatorrent",
+      "file": "naranjatorrent.py",
+      "name": "naranjatorrent",
+      "site": "https://naranjatorrent.com/",
+      "source": "https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/naranjatorrent.py",
+      "sha256": "b0aee03a25844b2aef789afa0da6e4258b4e9a6b69970172f435a118410bfa6d",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "nekobt",
+      "file": "nekobt.py",
+      "name": "nekoBT",
+      "site": "https://nekobt.to/",
+      "source": "https://raw.githubusercontent.com/tolotp/qbittorrent-search-plugins-de-busqueda/refs/heads/main/Plugins/nekobt.py",
+      "sha256": "29aba65332f19823208c1186d4366b5d909f0cab4043a6876f204e417819964a",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "nyaapantsu",
+      "file": "nyaapantsu.py",
+      "name": "Nyaa.pantsu",
+      "site": "https://nyaa.pantsu.cat",
+      "source": "https://raw.githubusercontent.com/MadeOfMagicAndWires/qBit-plugins/refs/heads/main/engines/nyaapantsu.py",
+      "sha256": "32d4b6488d72d6a42f31bb70c05e2d01b8cfc62a370daafda4eed7d2971a1173",
+      "categories": [
+        "all",
+        "anime",
+        "books",
+        "music",
+        "pictures",
+        "software",
+        "tv",
+        "movies"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "nyaasi",
+      "file": "nyaasi.py",
+      "name": "Nyaa.si",
+      "site": "https://nyaa.si",
+      "source": "https://raw.githubusercontent.com/MadeOfMagicAndWires/qBit-plugins/master/engines/nyaasi.py",
+      "sha256": "8b38deb7d22d86c3d64300cd58d55810260ea61b96b0fd552c3748201de44e46",
+      "categories": [
+        "all",
+        "anime",
+        "books",
+        "music",
+        "pictures",
+        "software",
+        "tv",
+        "movies"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "onlinefix",
+      "file": "onlinefix.py",
+      "name": "Online-Fix",
+      "site": "https://online-fix.me/",
+      "source": "https://raw.githubusercontent.com/caiocinel/onlinefix-qbittorrent-plugin/main/onlinefix.py",
+      "sha256": "614fbe675d23bc60def90828aef3d8b4b2f2bf1ccdd58c395f0dc4e686f2f155",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "pediatorrent",
+      "file": "pediatorrent.py",
+      "name": "PediaTorrent",
+      "site": "https://pediatorrent.com/",
+      "source": "https://raw.githubusercontent.com/dangar16/pediatorrent-plugin/refs/heads/main/pediatorrent.py",
+      "sha256": "88099fa1203755c23646c2c1c2ccb19e5c4c51053b70a11aedcec1da258e9f50",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "pirateiro",
+      "file": "pirateiro.py",
+      "name": "Pirateiro",
+      "site": "https://pirateiro.io/",
+      "source": "https://raw.githubusercontent.com/LightDestory/qBittorrent-Search-Plugins/master/src/engines/pirateiro.py",
+      "sha256": "eb71a8f5e9cd05b5e469193cc5960c2ba9c109fafc8498752c868e1dabe26f15",
+      "categories": [
+        "all",
+        "anime",
+        "games",
+        "movies",
+        "music",
+        "software",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "redetorrent",
+      "file": "redetorrent.py",
+      "name": "Rede Torrent",
+      "site": "https://redetorrent.com",
+      "source": "https://gist.githubusercontent.com/bebetoh/b5e1f4731462de9b837f5026617b1d4a/raw/e71d0020078d56d3f7e9a903ca7b4d44774e10f7/redetorrent.py",
+      "sha256": "ce2016fc6bd2c6a0f417d0167a5906ffed09f4656077c046058ca6a919d206da",
+      "categories": [
+        "all",
+        "anime",
+        "movies",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "rockbox",
+      "file": "rockbox.py",
+      "name": "RockBox",
+      "site": "https://rawkbawx.rocks/",
+      "source": "https://raw.githubusercontent.com/LightDestory/qBittorrent-Search-Plugins/master/src/engines/rockbox.py",
+      "sha256": "fe17c0a0a51029abe159143ad9ce0178ce05aeaa7f12da3453f19c429815ed7c",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "sktorrent",
+      "file": "sktorrent.py",
+      "name": "SkTorrent",
+      "site": "https://sktorrent.eu",
+      "source": "https://raw.githubusercontent.com/Ashalda/sktorrent-qbt/refs/heads/main/sktorrent.py",
+      "sha256": "a917b482741a0b301f09ce0c1edbfe5d7b4663c2367ede1a1bcde2641d62e28c",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "smallgames",
+      "file": "smallgames.py",
+      "name": "small-games.info",
+      "site": "http://small-games.info/",
+      "source": "https://raw.githubusercontent.com/hannsen/qbittorrent_search_plugins/master/smallgames.py",
+      "sha256": "7d1086be858e8b4f59fc8c8c201b612c740a1b22c98a75b27477a1f00f1ed233",
+      "categories": [
+        "all",
+        "games"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "snowfl",
+      "file": "snowfl.py",
+      "name": "Snowfl",
+      "site": "https://snowfl.com",
+      "source": "https://github.com/ChocoTonic/snowfl/releases/latest/download/snowfl.py",
+      "sha256": "58e17e41590dd362cbee0f148f896b2b72bcaba619cfd5d9da3673dbe8c6942c",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "solidtorrents",
+      "file": "solidtorrents.py",
+      "name": "SolidTorrents.to",
+      "site": "https://solidtorrents.to",
+      "source": "https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/solidtorrents.py",
+      "sha256": "b71443fdb67f3714c722f2ef7886ce376db94d5d791b47fb267cfb3559b1ffa0",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "subsplease",
+      "file": "subsplease.py",
+      "name": "SubsPlease.org",
+      "site": "https://subsplease.org/",
+      "source": "https://raw.githubusercontent.com/kli885/qBittorent-SubsPlease-Search-Plugin/main/subsplease.py",
+      "sha256": "3348ff9076b03c34ce87152597ffe0034ce1e192520d79b154952aa862bfc21c",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "sukebeisi",
+      "file": "sukebeisi.py",
+      "name": "Sukebei (Nyaa)",
+      "site": "https://sukebei.nyaa.si",
+      "source": "https://github.com/vt-idiot/qBit-SukebeiNyaa-plugin/raw/master/engines/sukebeisi.py",
+      "sha256": "353cb88a05a37f6ca30f9ce36163d64926c8706a5a41bef634e4b4e07b155539",
+      "categories": [
+        "all",
+        "anime",
+        "books",
+        "games",
+        "pictures",
+        "movies"
+      ],
+      "adult": true,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "thepiratebay",
+      "file": "thepiratebay.py",
+      "name": "ThePirateBay with categories",
+      "site": "https://thepiratebay.org",
+      "source": "https://Scare.ca/dl/qBittorrent/thepiratebay.py",
+      "sha256": "58e4672890ae3d769dbcbdef8cf29205b24a4a2a38562d32c9c6a9f68c3128a5",
+      "categories": [
+        "all",
+        "anime",
+        "books",
+        "games",
+        "movies",
+        "music",
+        "pictures",
+        "software",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "therarbg",
+      "file": "therarbg.py",
+      "name": "The RarBg",
+      "site": "https://therarbg.com",
+      "source": "https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/therarbg.py",
+      "sha256": "4e748cbe68989c3d26bfda76a03d8640314802507fde8005f05878165f803cbc",
+      "categories": [
+        "all",
+        "movies",
+        "tv",
+        "music",
+        "games",
+        "anime",
+        "software"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "tokyotoshokan",
+      "file": "tokyotoshokan.py",
+      "name": "Tokyo Toshokan",
+      "site": "http://tokyotosho.info",
+      "source": "https://raw.githubusercontent.com/BrunoReX/qBittorrent-Search-Plugin-TokyoToshokan/master/tokyotoshokan.py",
+      "sha256": "e0cac329d5787d9a83a5bb7365af64fa939152dd5b9104daeaa1a37713c0dbe5",
+      "categories": [
+        "all",
+        "anime",
+        "games"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "tomadivx",
+      "file": "tomadivx.py",
+      "name": "TomaDivx",
+      "site": "https://tomadivx.net/",
+      "source": "https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/tomadivx.py",
+      "sha256": "fed83e5beacad5c38940d34aa650ba451e74fc90949df3a0eb74815c6693f017",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "torrent9",
+      "file": "torrent9.py",
+      "name": "Torrent9",
+      "site": "http://torent9.fr",
+      "source": "https://raw.githubusercontent.com/menegop/qbfrench/master/torrent9.py",
+      "sha256": "e178e65032c2dd6e60c54713943eedc3c51de4f4c6b18c1d671cf9b3a41b3e7a",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "torrentclaw",
+      "file": "torrentclaw.py",
+      "name": "TorrentClaw",
+      "site": "https://torrentclaw.com",
+      "source": "https://raw.githubusercontent.com/LightDestory/qBittorrent-Search-Plugins/master/src/engines/torrentclaw.py",
+      "sha256": "2bff362c05f2bc9cf84cfdaf2109e12d1ff90b066113babf83e2d6713f52cc2c",
+      "categories": [
+        "all",
+        "movies",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "torrentdownload",
+      "file": "torrentdownload.py",
+      "name": "TorrentDownload with categories",
+      "site": "https://www.torrentdownload.info",
+      "source": "https://Scare.ca/dl/qBittorrent/torrentdownload.py",
+      "sha256": "a77676406966dffd1f93485fe6c9548a462e0e93629003d773273f8389f7889f",
+      "categories": [
+        "all",
+        "anime",
+        "books",
+        "games",
+        "movies",
+        "music",
+        "pictures",
+        "software",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "torrentdownloads",
+      "file": "torrentdownloads.py",
+      "name": "Torrent Downloads Pro",
+      "site": "https://torrentdownloads.pro",
+      "source": "https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/torrentdownloads.py",
+      "sha256": "c97e0405d5b9cd4db9c91da94ddd1a1da0326cf8d8ee9671f10be33f8b449c8a",
+      "categories": [
+        "all",
+        "anime",
+        "books",
+        "games",
+        "movies",
+        "music",
+        "software",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "torrentgalaxy",
+      "file": "torrentgalaxy.py",
+      "name": "TorrentGalaxy",
+      "site": "https://torrentgalaxy.to",
+      "source": "https://raw.githubusercontent.com/nindogo/qbtSearchScripts/master/torrentgalaxy.py",
+      "sha256": "9448cbebc24ebf2db5f422d4e0ae13917b8512a82d465ba27edad58202ddc32e",
+      "categories": [
+        "all",
+        "movies",
+        "tv",
+        "music",
+        "games",
+        "anime",
+        "software",
+        "pictures",
+        "books"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "traht",
+      "file": "traht.py",
+      "name": "TrahT",
+      "site": "https://traht.org",
+      "source": "https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/traht.py",
+      "sha256": "de1d9447998276a807ac8ee20007ec4049d17de0b3b7886094136806d0e2b6bc",
+      "categories": [
+        "all"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "tsukihime",
+      "file": "tsukihime.py",
+      "name": "TsukiHime",
+      "site": "https://tsukihime.org",
+      "source": "https://raw.githubusercontent.com/dominc8/qbittorrent-tsukihime-search-plugin/refs/heads/master/tsukihime.py",
+      "sha256": "1b12c5ee8ea7e9dfdab0d7f1c705b150f57cee249d18ed18d88e719bf73b535a",
+      "categories": [
+        "all",
+        "anime"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "xxxclubto",
+      "file": "xxxclubto.py",
+      "name": "XXXClub",
+      "site": "https://xxxclub.to",
+      "source": "https://raw.githubusercontent.com/BurningMop/qBittorrent-Search-Plugins/refs/heads/main/xxxclubto.py",
+      "sha256": "212470cca92675c7752ae6dc6516af42c72d93931176324ebd9349b3443071d0",
+      "categories": [
+        "all",
+        "pictures"
+      ],
+      "adult": true,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "yggtracker",
+      "file": "yggtracker.py",
+      "name": "YGGtracker",
+      "site": "https://github.com/YGGverse/YGGtracker",
+      "source": "https://raw.githubusercontent.com/YGGverse/qbittorrent-yggtracker-search-plugin/main/yggtracker.py",
+      "sha256": "e5fdede3e0f2f721c8fbcf5cbd1af9643e423b7a1baf8bf689e65b623d78d8d9",
+      "categories": [
+        "all",
+        "anime",
+        "books",
+        "games",
+        "movies",
+        "music",
+        "pictures",
+        "software",
+        "tv"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "yourbittorrent",
+      "file": "yourbittorrent.py",
+      "name": "YourBittorrent",
+      "site": "https://yourbittorrent.com/",
+      "source": "https://raw.githubusercontent.com/LightDestory/qBittorrent-Search-Plugins/master/src/engines/yourbittorrent.py",
+      "sha256": "5aeccc1e6addce6e632d159b412cd43335c6dc8a31a55397655af1dd14938187",
+      "categories": [
+        "all",
+        "movies",
+        "tv",
+        "music",
+        "games",
+        "anime",
+        "software"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    },
+    {
+      "id": "yts",
+      "file": "yts.py",
+      "name": "YTS",
+      "site": "https://yts.bz/",
+      "source": "https://codeberg.org/lazulyra/qbit-plugins/raw/branch/main/yts/yts.py",
+      "sha256": "cb066319b5f6092621b21debc4303d937bacd2bdaef643f1740a516145cbfb9e",
+      "categories": [
+        "all",
+        "movies"
+      ],
+      "adult": false,
+      "download_torrent": false,
+      "test_query": "2024"
+    },
+    {
+      "id": "zooqle",
+      "file": "zooqle.py",
+      "name": "Zooqle",
+      "site": "https://zooqle.skin",
+      "source": "https://raw.githubusercontent.com/444995/qbit-search-plugins/main/engines/zooqle.py",
+      "sha256": "beb30e1de0577b07d031e5e66174bf724bc5e2821f3f4924bd5d9a79256e5f62",
+      "categories": [
+        "all",
+        "anime",
+        "movies",
+        "tv",
+        "music",
+        "games",
+        "software",
+        "books"
+      ],
+      "adult": false,
+      "download_torrent": true,
+      "test_query": "2024"
+    }
+  ]
+}
