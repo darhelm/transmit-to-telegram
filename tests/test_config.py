@@ -18,3 +18,10 @@ def test_defaults():
 def test_invalid(override):
     with pytest.raises(ConfigError):
         load_config({**BASE, **override})
+
+
+def test_history_defaults_and_limits():
+    cfg = load_config(BASE)
+    assert (cfg.history_downloads, cfg.history_days) == (50, 30)
+    with pytest.raises(ConfigError):
+        load_config({**BASE, "HISTORY_DAYS": "0"})

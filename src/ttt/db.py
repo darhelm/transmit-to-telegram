@@ -45,6 +45,20 @@ CREATE TABLE IF NOT EXISTS cleanup (
 );
 CREATE INDEX IF NOT EXISTS cleanup_due ON cleanup (delete_at);
 CREATE INDEX IF NOT EXISTS cleanup_grp ON cleanup (grp);
+CREATE TABLE IF NOT EXISTS history_downloads (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL,
+    created_at  INTEGER NOT NULL,
+    job_id      INTEGER,
+    name        TEXT,
+    size        INTEGER,
+    info_hash   TEXT NOT NULL,
+    source_kind TEXT NOT NULL CHECK (source_kind IN ('magnet', 'torrent')),
+    source_text TEXT,
+    source_blob BLOB,
+    outcome     TEXT NOT NULL DEFAULT 'running'
+);
+CREATE INDEX IF NOT EXISTS history_downloads_user ON history_downloads (user_id, id);
 """
 
 AUTHORIZED = "authorized"
@@ -68,6 +82,25 @@ class CleanupRow:
     chat_id: int | None
     msg_id: int | None
     path: str | None
+
+
+@dataclass(frozen=True)
+class DownloadEntry:
+    id: int
+    user_id: int
+    created_at: int
+    job_id: int | None
+    name: str | None
+    size: int | None
+    info_hash: str
+    source_kind: str
+    source_text: str | None
+    source_blob: bytes | None
+    outcome: str
+
+
+_ENTRY_COLS = ("id, user_id, created_at, job_id, name, size, info_hash, source_kind, "
+               "source_text, {blob}, outcome")
 
 
 class Database:
@@ -129,6 +162,7 @@ class Database:
         await self._write("UPDATE users SET lang = ? WHERE id = ?", (lang, user_id))
 
     async def delete_user(self, user_id: int) -> None:
+        await self.conn.execute("DELETE FROM history_downloads WHERE user_id = ?", (user_id,))
         await self._write("DELETE FROM users WHERE id = ?", (user_id,))
 
     async def list_users(self, offset: int, limit: int) -> list[User]:
@@ -252,3 +286,61 @@ class Database:
     async def group_exists(self, grp: str) -> bool:
         async with self.conn.execute("SELECT 1 FROM cleanup WHERE grp = ? LIMIT 1", (grp,)) as cur:
             return await cur.fetchone() is not None
+
+    # --- download history ---
+
+    async def add_download(self, user_id: int, job_id: int, info_hash: str, source_kind: str,
+                           source_text: str | None, source_blob: bytes | None,
+                           keep: int) -> int:
+        cur = await self.conn.execute(
+            "INSERT INTO history_downloads (user_id, created_at, job_id, info_hash, "
+            "source_kind, source_text, source_blob) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (user_id, int(time.time()), job_id, info_hash, source_kind, source_text,
+             source_blob),
+        )
+        entry_id = cur.lastrowid
+        await self._write(
+            "DELETE FROM history_downloads WHERE user_id = ? AND id NOT IN ("
+            "SELECT id FROM history_downloads WHERE user_id = ? ORDER BY id DESC LIMIT ?)",
+            (user_id, user_id, keep),
+        )
+        return entry_id
+
+    async def describe_download(self, entry_id: int, name: str, size: int) -> None:
+        await self._write("UPDATE history_downloads SET name = ?, size = ? WHERE id = ?",
+                          (name, size, entry_id))
+
+    async def set_download_outcome(self, entry_id: int, outcome: str) -> None:
+        await self._write("UPDATE history_downloads SET outcome = ? WHERE id = ?",
+                          (outcome, entry_id))
+
+    async def list_downloads(self, user_id: int, offset: int, limit: int) -> list[DownloadEntry]:
+        async with self.conn.execute(
+            "SELECT " + _ENTRY_COLS.format(blob="NULL") + " FROM history_downloads "
+            "WHERE user_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
+            (user_id, limit, offset),
+        ) as cur:
+            return [DownloadEntry(*row) async for row in cur]
+
+    async def count_downloads(self, user_id: int) -> int:
+        async with self.conn.execute(
+            "SELECT COUNT(*) FROM history_downloads WHERE user_id = ?", (user_id,)
+        ) as cur:
+            (count,) = await cur.fetchone()
+        return count
+
+    async def get_download(self, user_id: int, entry_id: int) -> DownloadEntry | None:
+        async with self.conn.execute(
+            "SELECT " + _ENTRY_COLS.format(blob="source_blob") + " FROM history_downloads "
+            "WHERE id = ? AND user_id = ?",
+            (entry_id, user_id),
+        ) as cur:
+            row = await cur.fetchone()
+        return DownloadEntry(*row) if row else None
+
+    async def clear_history(self, user_id: int) -> None:
+        await self._write("DELETE FROM history_downloads WHERE user_id = ?", (user_id,))
+
+    async def purge_history(self, before: int) -> int:
+        cur = await self._write("DELETE FROM history_downloads WHERE created_at < ?", (before,))
+        return cur.rowcount
