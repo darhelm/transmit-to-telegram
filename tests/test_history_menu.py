@@ -33,7 +33,7 @@ def test_list_page_numbers_and_navigation():
 
 def test_empty_list():
     text, buttons = render_list([], total=0, page=0, lang="fa")
-    assert "هنوز" in text and datas(buttons) == ["h:x"]
+    assert "هنوز" in text and datas(buttons) == ["h:p:0", "h:s:0", "h:x"]
 
 
 @pytest.mark.parametrize("name", ["<b>x</b><script>", "ن" * 5000, None])
@@ -174,3 +174,37 @@ async def test_repeated_tap_with_unchanged_content_is_not_an_error(menu):
     event.not_modified = True
     await menu.menu.on_callback(event, menu.alice)  # must not raise
     assert event.answers == [(None, False)]
+
+
+from ttt.db import SearchEntry  # noqa: E402
+from ttt.history_menu import render_searches  # noqa: E402
+
+
+def test_tabs_on_both_lists():
+    _, dl = render_list([entry(1)], total=1, page=0, lang="en")
+    _, se = render_searches([SearchEntry(3, 7, 1_727_136_000, "anime", "frieren")], 1, 0, "en")
+    for buttons in (dl, se):
+        assert {"h:p:0", "h:s:0"} <= set(datas(buttons))
+    assert "h:q:3" in datas(se)
+
+
+@pytest.mark.parametrize("query", ["<script>x</script>", "ف" * 500])
+def test_search_list_escapes_and_truncates(query):
+    text, _ = render_searches([SearchEntry(3, 7, 1_727_136_000, "all", query)], 1, 0, "en")
+    assert "<script>" not in text and len(text) < 1500
+
+
+async def test_search_again_from_history(menu):
+    reran = []
+
+    async def rerun(chat_id, user, category, query):
+        reran.append((chat_id, user.id, category, query))
+
+    menu.menu = HistoryMenu(menu.db, menu.client, menu.jobs, 5_000_000, rerun_search=rerun)
+    mine = await menu.db.add_search(7, "anime", "frieren", 20)
+    theirs = await menu.db.add_search(8, "all", "secret", 20)
+    await menu.menu.on_callback(FakeEvent(f"h:q:{mine}"), menu.alice)
+    assert reran == [(7, 7, "anime", "frieren")]
+    event = FakeEvent(f"h:q:{theirs}")
+    await menu.menu.on_callback(event, menu.alice)
+    assert reran == [(7, 7, "anime", "frieren")] and event.answers[0][1] is True

@@ -133,5 +133,9 @@
   "btn_main_menu": "🏠 منوی اصلی",
   "btn_search_again": "🔎 جستجوی دوباره",
   "btn_categories": "⬅️ دسته‌ها",
-  "search_download_anchor": "⬇️ {name}"
+  "search_download_anchor": "⬇️ {name}",
+  "history_tab_downloads": "📥 دانلودها",
+  "history_tab_searches": "🔎 جستجوها",
+  "history_searches_title": "🕘 <b>جستجوهای شما</b> · صفحه {page}/{pages}\nبرای جستجوی دوباره روی هر کدام بزنید.",
+  "history_searches_empty": "🕘 هنوز چیزی جستجو نکرده‌اید."
 }

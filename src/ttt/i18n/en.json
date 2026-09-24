@@ -133,5 +133,9 @@
   "btn_main_menu": "🏠 Main menu",
   "btn_search_again": "🔎 Search again",
   "btn_categories": "⬅️ Categories",
-  "search_download_anchor": "⬇️ {name}"
+  "search_download_anchor": "⬇️ {name}",
+  "history_tab_downloads": "📥 Downloads",
+  "history_tab_searches": "🔎 Searches",
+  "history_searches_title": "🕘 <b>Your searches</b> · page {page}/{pages}\nTap one to search again.",
+  "history_searches_empty": "🕘 You haven't searched for anything yet."
 }

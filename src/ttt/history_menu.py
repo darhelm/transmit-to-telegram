@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Awaitable, Callable
 
 from telethon import Button, errors
 
 from . import fmt
-from .db import Database, DownloadEntry, User
+from .db import Database, DownloadEntry, SearchEntry, User
 from .history import source_of
 from .i18n import t
 
@@ -38,10 +39,16 @@ def _pages(total: int) -> int:
     return max(1, -(-total // PER_PAGE))
 
 
+def _tabs(lang: str | None) -> list:
+    return [Button.inline(t(lang, "history_tab_downloads"), b"h:p:0"),
+            Button.inline(t(lang, "history_tab_searches"), b"h:s:0")]
+
+
 def render_list(entries: list[DownloadEntry], total: int, page: int,
                 lang: str | None) -> tuple[str, list]:
     if total == 0:
-        return t(lang, "history_empty"), [[Button.inline(t(lang, "btn_close"), b"h:x")]]
+        return t(lang, "history_empty"), [
+            _tabs(lang), [Button.inline(t(lang, "btn_close"), b"h:x")]]
     pages = _pages(total)
     lines = [t(lang, "history_title", page=page + 1, pages=pages), ""]
     number_buttons = []
@@ -56,6 +63,35 @@ def render_list(entries: list[DownloadEntry], total: int, page: int,
         nav.append(Button.inline(t(lang, "btn_prev"), f"h:p:{page - 1}".encode()))
     if page < pages - 1:
         nav.append(Button.inline(t(lang, "btn_next"), f"h:p:{page + 1}".encode()))
+    if nav:
+        buttons.append(nav)
+    buttons.append([Button.inline(t(lang, "btn_clear_history"), f"h:c:{page}".encode()),
+                    Button.inline(t(lang, "btn_close"), b"h:x")])
+    buttons.insert(0, _tabs(lang))
+    return "\n".join(lines), buttons
+
+
+def render_searches(entries: list[SearchEntry], total: int, page: int,
+                    lang: str | None) -> tuple[str, list]:
+    if total == 0:
+        return t(lang, "history_searches_empty"), [
+            _tabs(lang), [Button.inline(t(lang, "btn_close"), b"h:x")]]
+    pages = _pages(total)
+    lines = [t(lang, "history_searches_title", page=page + 1, pages=pages), ""]
+    numbers = []
+    for n, entry in enumerate(entries, start=1):
+        query = entry.query if len(entry.query) <= NAME_IN_LIST else \
+            entry.query[: NAME_IN_LIST - 1] + "…"
+        category = t(lang, f"cat_{entry.category}").split(" ", 1)[0]  # just the icon
+        lines.append(f"{n}. {category} {fmt.esc(query)} · "
+                     f"{time.strftime('%Y-%m-%d', time.gmtime(entry.created_at))}")
+        numbers.append(Button.inline(str(n), f"h:q:{entry.id}".encode()))
+    buttons = [_tabs(lang)] + [numbers[i:i + 5] for i in range(0, len(numbers), 5)]
+    nav = []
+    if page > 0:
+        nav.append(Button.inline(t(lang, "btn_prev"), f"h:s:{page - 1}".encode()))
+    if page < pages - 1:
+        nav.append(Button.inline(t(lang, "btn_next"), f"h:s:{page + 1}".encode()))
     if nav:
         buttons.append(nav)
     buttons.append([Button.inline(t(lang, "btn_clear_history"), f"h:c:{page}".encode()),
@@ -84,17 +120,25 @@ def _int(value: str) -> int | None:
 
 
 class HistoryMenu:
-    def __init__(self, db: Database, client, jobs, max_torrent_bytes: int):
+    def __init__(self, db: Database, client, jobs, max_torrent_bytes: int,
+                 rerun_search: Callable[[int, User, str, str], Awaitable[None]] | None = None):
         self._db = db
         self._client = client
         self._jobs = jobs
         self._max_bytes = max_torrent_bytes
+        self._rerun = rerun_search
 
     async def _page(self, user: User, page: int) -> tuple[str, list]:
         total = await self._db.count_downloads(user.id)
         page = min(max(page, 0), _pages(total) - 1)
         entries = await self._db.list_downloads(user.id, page * PER_PAGE, PER_PAGE)
         return render_list(entries, total, page, user.lang)
+
+    async def _searches(self, user: User, page: int) -> tuple[str, list]:
+        total = await self._db.count_searches(user.id)
+        page = min(max(page, 0), _pages(total) - 1)
+        entries = await self._db.list_searches(user.id, page * PER_PAGE, PER_PAGE)
+        return render_searches(entries, total, page, user.lang)
 
     async def open(self, chat_id: int, user: User) -> None:
         text, buttons = await self._page(user, 0)
@@ -120,6 +164,17 @@ class HistoryMenu:
                     await event.answer(t(lang, "history_missing"), alert=True)
                     return
                 await self._download_again(event.chat_id, user, entry)
+            case ["s", page] if _int(page) is not None:
+                text, buttons = await self._searches(user, _int(page))
+                await _edit(event, text, buttons)
+            case ["q", entry_id] if _int(entry_id) is not None:
+                entry = await self._db.get_search(user.id, _int(entry_id))
+                if entry is None or self._rerun is None:
+                    await event.answer(t(lang, "history_missing"), alert=True)
+                    return
+                await event.answer()
+                await self._rerun(event.chat_id, user, entry.category, entry.query)
+                return
             case ["c", page] if _int(page) is not None:
                 buttons = [[Button.inline(t(lang, "btn_yes_clear"), b"h:cy"),
                             Button.inline(t(lang, "btn_keep"), f"h:p:{page}".encode())]]
