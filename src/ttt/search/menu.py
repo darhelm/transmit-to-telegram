@@ -68,8 +68,13 @@ class SearchMenu:
     # --- entry points -----------------------------------------------------
 
     def awaiting_query(self, user_id: int) -> bool:
+        """True while a typed name should start a search: after picking a category, and
+        after results are shown (typing again searches again in the same category)."""
         session = self.store.current(user_id)
-        return session is not None and session.state == "query"
+        return session is not None and session.state in ("query", "results")
+
+    def active(self, user_id: int) -> bool:
+        return self.store.current(user_id) is not None
 
     async def _new(self, chat_id: int, user: User) -> SearchSession:
         session, replaced = self.store.new(user.id, chat_id, user.lang)
@@ -120,17 +125,23 @@ class SearchMenu:
             hits, searched, failed = [], 0, 0
             unavailable = True
         else:
-            unavailable = bool(searched) and failed == searched and not hits
+            # no site searched (all failing or turned off), or every searched site failed
+            unavailable = not hits and (searched == 0 or failed == searched)
         if self.store.get(session.user_id, session.id) is not session:
             return  # replaced or cancelled while searching
         session.hits, session.page, session.state = hits, 0, "results"
         if unavailable:
-            await self._show(session, *views.unavailable(session.id, lang))
+            view = views.unavailable(session.id, lang)
         elif not hits:
-            await self._show(session, *views.nothing_found(session.id, lang, session.query))
+            view = views.nothing_found(session.id, lang, session.query)
         else:
-            await self._show(session, *views.results(session.id, lang, session.category,
-                                                     session.query, hits, 0))
+            view = views.results(session.id, lang, session.category, session.query, hits, 0)
+        try:
+            await self._show(session, *view)
+        except Exception:
+            log.exception("could not show search results")
+            session.hits = []
+            await self._show(session, *views.unavailable(session.id, lang))
 
     # --- callbacks ----------------------------------------------------------
 

@@ -93,6 +93,10 @@ class FakeSearchMenu:
     def __init__(self):
         self.opened, self.callbacks, self.queries, self.ended = [], [], [], []
         self.waiting = False
+        self.active_session = False
+
+    def active(self, user_id):
+        return self.active_session
 
     def awaiting_query(self, user_id):
         return self.waiting
@@ -143,3 +147,80 @@ async def test_search_callbacks_are_routed(sbot):
     await sbot.db.set_status(1, AUTHORIZED)
     await sbot.bot._on_callback(FakeCallback("sa:p:0", 1))
     assert sbot.bot.search_admin.callbacks == [b"sa:p:0"]
+
+
+class FakeMessage:
+    def __init__(self, text, fwd=False):
+        self.document = None
+        self.media = None
+        self.fwd_from = object() if fwd else None
+        self.is_reply = False
+        self.raw_text = text
+
+
+class FakeMessageEvent:
+    is_private = True
+
+    def __init__(self, sender_id, text, fwd=False):
+        self.sender_id = sender_id
+        self.chat_id = sender_id
+        self.id = 5
+        self.raw_text = text
+        self.message = FakeMessage(text, fwd)
+        self.file = None
+        self.responses = []
+
+    async def get_sender(self):
+        return None
+
+    async def respond(self, text, **kw):
+        self.responses.append(text)
+        return types.SimpleNamespace(id=6)
+
+
+@pytest.fixture
+async def waiting(sbot):
+    sbot.bot.search_menu.waiting = True
+    sbot.bot.jobs.ephemeral = lambda *a, **k: _noop()
+    sbot.bot.jobs.cancel_user = lambda user_id: sbot.cancelled.append(user_id) or True
+    sbot.cancelled = []
+    await sbot.db.set_status(1, AUTHORIZED)
+    return sbot
+
+
+async def _noop():
+    return None
+
+
+@pytest.mark.parametrize("sender,text", [
+    (7, "📥 Send torrent"), (7, "🕘 History"), (1, "👥 Users"), (1, "🔌 Search sites"),
+])
+async def test_waiting_for_a_query_never_swallows_buttons(waiting, sender, text):
+    await waiting.bot._on_message(FakeMessageEvent(sender, text))
+    assert waiting.bot.search_menu.queries == []
+
+
+async def test_waiting_for_a_query_never_swallows_admin_input(waiting):
+    waiting.bot._admin_input = "allow"
+    await waiting.bot._on_message(FakeMessageEvent(1, "42"))
+    assert waiting.bot.search_menu.queries == []
+    assert (await waiting.db.get_user(42)).status == AUTHORIZED
+
+
+async def test_waiting_for_a_query_never_swallows_forwards(waiting):
+    await waiting.bot._on_message(FakeMessageEvent(7, "hello", fwd=True))
+    assert waiting.bot.search_menu.queries == []
+
+
+async def test_plain_text_while_waiting_is_the_query(waiting):
+    await waiting.bot._on_message(FakeMessageEvent(7, "frieren"))
+    assert waiting.bot.search_menu.queries == ["frieren"]
+
+
+async def test_cancel_closes_only_the_search_when_one_is_open(waiting):
+    waiting.bot.search_menu.active_session = True
+    await waiting.bot._on_message(FakeMessageEvent(7, "/cancel"))
+    assert waiting.bot.search_menu.ended == [7] and waiting.cancelled == []
+    waiting.bot.search_menu.active_session = False
+    await waiting.bot._on_message(FakeMessageEvent(7, "/cancel"))
+    assert waiting.cancelled == [7]

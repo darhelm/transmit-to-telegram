@@ -96,3 +96,11 @@ def test_clean_query(raw, expected):
 def test_empty_query_rejected(raw):
     with pytest.raises(QueryError):
         clean_query(raw)
+
+
+async def test_malformed_counts_are_unavailable():
+    def handler(request):
+        return httpx.Response(200, json={"results": [HIT], "searched": "lots", "failed": None})
+
+    with pytest.raises(SearchUnavailable):
+        await client(handler).search("all", "x", set(), False)

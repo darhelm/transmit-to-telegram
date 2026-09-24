@@ -124,7 +124,8 @@ async def test_full_flow_records_history_and_shows_results(env):
     session = await to_results(env)
     assert env.search.calls == [("anime", "frieren", set(), True)]
     text, _ = env.tg.edits[session.msg_id]
-    assert "page 1/2" in text and not env.menu.awaiting_query(7)
+    assert "page 1/2" in text
+    assert env.menu.awaiting_query(7)  # typing another name searches again
     (entry,) = await env.db.list_searches(7, 0, 10)
     assert (entry.category, entry.query) == ("anime", "frieren")
 
@@ -267,3 +268,41 @@ async def test_rerun_from_history(env):
 
 def test_views_used_by_menu_exist():
     assert callable(views.results) and callable(views.too_large_buttons)
+
+
+async def test_no_site_searched_means_unavailable(env):
+    async def none_searched(category, query, disabled, adult):
+        return [], 0, 0
+
+    env.search.search = none_searched
+    session = await to_results(env)
+    assert "isn't available" in env.tg.edits[session.msg_id][0]
+
+
+async def test_display_failure_after_search_shows_unavailable(env):
+    real_edit = env.tg.edit_message
+
+    async def flaky(chat_id, msg_id, text, **kw):
+        if "page 1/" in text:
+            raise RuntimeError("MESSAGE_TOO_LONG")
+        await real_edit(chat_id, msg_id, text, **kw)
+
+    env.tg.edit_message = flaky
+    session = await to_results(env)
+    assert "isn't available" in env.tg.edits[session.msg_id][0]
+
+
+async def test_typing_again_after_results_searches_again(env):
+    await to_results(env, category="movies", query="dune")
+    assert env.menu.awaiting_query(7)
+    await env.menu.on_query(Event(b"", event_id=51), env.user, "dune part two")
+    assert [c[:2] for c in env.search.calls] == [("movies", "dune"), ("movies", "dune part two")]
+
+
+def test_menu_has_active():
+    store = SessionStore(600)
+    menu = SearchMenu(None, None, None, None, None, store, None, history_keep=1,
+                      max_torrent_bytes=1)
+    assert menu.active(7) is False
+    store.new(7, 7, "en")
+    assert menu.active(7) is True

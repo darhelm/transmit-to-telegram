@@ -49,8 +49,8 @@ def test_results_page_numbers_and_nav():
 
 
 @pytest.mark.parametrize("page,pages,expected", [
-    (0, 1, [0]), (0, 3, [0, 1, 2]), (0, 10, [0, 1, None, 9]), (5, 10, [0, None, 4, 5, 6, None, 9]),
-    (9, 10, [0, None, 8, 9]),
+    (0, 1, [0]), (0, 3, [0, 1, 2]), (2, 5, [0, 1, 2, 3, 4]), (3, 7, [0, None, 2, 3, 4, None, 6]),
+    (0, 10, [0, 1, None, 9]), (5, 10, [0, None, 4, 5, 6, None, 9]), (9, 10, [0, None, 8, 9]),
 ])
 def test_page_numbers(page, pages, expected):
     assert views.page_numbers(page, pages) == expected
@@ -84,3 +84,18 @@ def test_too_large_never_mentions_sizes():
 def test_expired_offers_a_new_search():
     _, buttons = views.expired("en")
     assert datas(buttons) == ["s:new"]
+
+
+def test_nav_row_never_exceeds_eight_buttons():
+    for count in range(1, 400, 3):
+        hits = [hit(i % 30) for i in range(count)]
+        pages = -(-count // views.PER_PAGE)
+        for page in range(pages):
+            _, buttons = views.results("abc", "en", "all", "q", hits, page)
+            assert all(len(row) <= 8 for row in buttons), (count, page)
+
+
+def test_site_name_is_capped():
+    h = Hit("n", 1, 1, 1, "magnet:?x", "https://" + "a" * 1000 + ".example/1", -1, "", "p",
+            None)
+    assert len(views.site_of(h)) <= 40

@@ -46,7 +46,9 @@ class SearchAdmin:
             icon = "⛔" if p.id in disabled else {"healthy": "✅", "failing": "⚠️"}.get(
                 p.status, "❔")
             label = f"{icon} {p.name[:40]}" + (" 🆕" if p.update_available else "")
-            rows.append([Button.inline(label, f"sa:t:{index}:{page}".encode())])
+            data = f"sa:t:{p.id}:{page}"  # by id: stays right if the plugin list changes
+            rows.append([Button.inline(label, (data if len(data) <= 64
+                                               else f"sa:p:{page}").encode())])
         nav = []
         if page > 0:
             nav.append(Button.inline(t(lang, "btn_prev"), f"sa:p:{page - 1}".encode()))
@@ -76,13 +78,13 @@ class SearchAdmin:
         match parts:
             case ["p", page] if _int(page) is not None:
                 await self._refresh(event, lang, _int(page))
-            case ["t", index, page] if _int(index) is not None and _int(page) is not None:
+            case ["t", plugin_id, page] if _int(page) is not None:
                 try:
-                    plugins = await self._plugins()
+                    known = {p.id for p in await self._plugins()}
                 except SearchUnavailable:
-                    plugins = []
-                if _int(index) < len(plugins):
-                    await self.settings.toggle(plugins[_int(index)].id)
+                    known = set()
+                if plugin_id in known:
+                    await self.settings.toggle(plugin_id)
                     await self._refresh(event, lang, _int(page))
             case ["adult", page] if _int(page) is not None:
                 await self.settings.set_adult(not await self.settings.adult())

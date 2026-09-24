@@ -208,3 +208,13 @@ async def test_search_again_from_history(menu):
     event = FakeEvent(f"h:q:{theirs}")
     await menu.menu.on_callback(event, menu.alice)
     assert reran == [(7, 7, "anime", "frieren")] and event.answers[0][1] is True
+
+
+async def test_clear_texts_mention_searches_and_keep_returns_to_the_same_tab(menu):
+    await menu.db.add_search(7, "all", "x", 20)
+    _, buttons = render_searches(await menu.db.list_searches(7, 0, 10), 1, 0, "en")
+    assert "h:c:0:s" in datas(buttons)
+    ask = FakeEvent("h:c:0:s")
+    await menu.menu.on_callback(ask, menu.alice)
+    text, keep = ask.edits[0]
+    assert "searches" in text and "h:s:0" in datas(keep)

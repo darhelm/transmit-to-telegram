@@ -32,7 +32,7 @@ def short(name: str, limit: int) -> str:
 
 def site_of(hit: Hit) -> str:
     host = urlsplit(hit.engine_url or hit.desc_link).hostname or hit.plugin
-    return fmt.esc(host.removeprefix("www."))
+    return short(host.removeprefix("www."), 40)
 
 
 def _pages(count: int) -> int:
@@ -41,7 +41,7 @@ def _pages(count: int) -> int:
 
 def page_numbers(page: int, pages: int) -> list[int | None]:
     """Page buttons: all when few; otherwise first, last and neighbours with gaps (None)."""
-    if pages <= 7:
+    if pages <= 5:  # with « and », 5 numbers keep the row within Telegram's 8 buttons
         return list(range(pages))
     wanted = sorted({0, pages - 1, page - 1, page, page + 1} & set(range(pages)))
     out: list[int | None] = []

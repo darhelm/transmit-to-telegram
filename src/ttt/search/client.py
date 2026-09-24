@@ -110,8 +110,11 @@ class SearchClient:
             "adult": adult})
         if status != 200 or not isinstance(data, dict):
             raise SearchUnavailable(f"HTTP {status}")
-        hits = [h for raw in data.get("results", []) if (h := _hit(raw))]
-        return hits, int(data.get("searched", 0)), int(data.get("failed", 0))
+        try:
+            hits = [h for raw in data.get("results", []) if (h := _hit(raw))]
+            return hits, int(data.get("searched", 0)), int(data.get("failed", 0))
+        except (TypeError, ValueError) as exc:
+            raise SearchUnavailable("malformed response") from exc
 
     async def plugins(self) -> list[PluginInfo]:
         status, data = await self._call("GET", "/plugins")

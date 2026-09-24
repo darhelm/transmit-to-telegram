@@ -115,8 +115,8 @@ async def test_admin_panel_toggle_adult_and_recheck(env):
     await admin.open(1, "en")
     text, buttons = tg.sent[0]
     assert "working: 2" in text or "working: 1" in text
-    assert "sa:t:0:0" in datas(buttons) and "sa:adult:0" in datas(buttons)
-    await admin.on_callback(Ev("sa:t:1:0"), "en")  # sorted by name: Nyaa, Tpb, Zzz
+    assert "sa:t:nyaa:0" in datas(buttons) and "sa:adult:0" in datas(buttons)
+    await admin.on_callback(Ev("sa:t:tpb:0"), "en")
     assert await env.settings.disabled() == {"tpb"}
     await admin.on_callback(Ev("sa:adult:0"), "en")
     assert await env.settings.adult() is False
@@ -125,7 +125,7 @@ async def test_admin_panel_toggle_adult_and_recheck(env):
     assert search.checked == 1 and event.answers[0][1] is True
 
 
-@pytest.mark.parametrize("data", ["sa:t:99:0", "sa:t:x:0", "sa:p:x", "sa:nope"])
+@pytest.mark.parametrize("data", ["sa:t:99:0", "sa:t:nosuch:0", "sa:p:x", "sa:nope"])
 async def test_admin_forged_callbacks_ignored(env, data):
     admin = SearchAdmin(Tg(), FakeSearch([info("a")]), env.settings)
     await admin.on_callback(Ev(data), "en")

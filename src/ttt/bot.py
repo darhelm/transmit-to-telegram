@@ -25,6 +25,8 @@ from .torrent.validate import (
 log = logging.getLogger(__name__)
 
 USERS_PER_PAGE = 8
+KEYBOARD_BUTTONS = ("btn_send", "btn_search", "btn_history", "btn_lang", "btn_users",
+                    "btn_storage", "btn_search_sites", "btn_pick")
 PICK_BUTTON_ID = 1
 
 
@@ -131,24 +133,36 @@ class Bot:
             if command == "/history" or text in variants("btn_history"):
                 await self.history_menu.open(event.chat_id, user)
                 return
-            if self.search_menu is not None:
-                if command == "/search" or text in variants("btn_search"):
-                    await self.search_menu.open(event.chat_id, user)
-                    return
-                if (self.search_menu.awaiting_query(user.id) and not command
-                        and event.message.document is None and extract_link(text) is None):
-                    await self.search_menu.on_query(event, user, text)
-                    return
+            if self.search_menu is not None and (command == "/search"
+                                                 or text in variants("btn_search")):
+                await self.search_menu.open(event.chat_id, user)
+                return
             if admin and await self._admin_message(event, user, text, command):
                 return
             if text in variants("btn_send"):
                 msg = await event.respond(t(lang, "send_prompt"))
                 await self.jobs.ephemeral(event.chat_id, [event.id, msg.id])
                 return
+            if self._is_search_query(event, user, text, command):
+                await self.search_menu.on_query(event, user, text)
+                return
             await self._torrent_input(event, user, text)
         except Exception:
             log.exception("handling message from %s failed", user.id)
             await event.respond(t(lang, "err_internal"))
+
+    def _is_search_query(self, event, user: User, text: str, command: str) -> bool:
+        """Plain typed text while a search waits for a name. Never commands, keyboard
+        buttons, links, files, forwards or contacts: those keep their usual meaning."""
+        if self.search_menu is None or not self.search_menu.awaiting_query(user.id):
+            return False
+        message = event.message
+        if command or message.document is not None or message.fwd_from is not None \
+                or isinstance(message.media, types.MessageMediaContact):
+            return False
+        if extract_link(text) is not None:
+            return False
+        return not any(text in variants(key) for key in KEYBOARD_BUTTONS)
 
     async def _start(self, event, user: User) -> None:
         if user.lang is None:
@@ -164,8 +178,9 @@ class Bot:
         await self._send(chat_id, text, buttons=self._main_keyboard(lang, admin))
 
     async def _cancel(self, event, user: User) -> None:
-        if self.search_menu is not None:
-            await self.search_menu.end(user.id)
+        if self.search_menu is not None and self.search_menu.active(user.id):
+            await self.search_menu.end(user.id)  # close the search only, not a download
+            return
         if self.is_admin(user.id) and self._admin_input:
             self._admin_input = None
             await event.respond(t(user.lang, "input_cancelled"))

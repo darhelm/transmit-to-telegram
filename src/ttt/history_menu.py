@@ -94,7 +94,7 @@ def render_searches(entries: list[SearchEntry], total: int, page: int,
         nav.append(Button.inline(t(lang, "btn_next"), f"h:s:{page + 1}".encode()))
     if nav:
         buttons.append(nav)
-    buttons.append([Button.inline(t(lang, "btn_clear_history"), f"h:c:{page}".encode()),
+    buttons.append([Button.inline(t(lang, "btn_clear_history"), f"h:c:{page}:s".encode()),
                     Button.inline(t(lang, "btn_close"), b"h:x")])
     return "\n".join(lines), buttons
 
@@ -175,9 +175,10 @@ class HistoryMenu:
                 await event.answer()
                 await self._rerun(event.chat_id, user, entry.category, entry.query)
                 return
-            case ["c", page] if _int(page) is not None:
+            case ["c", page, *tab] if _int(page) is not None and tab in ([], ["s"]):
+                back = f"h:s:{page}" if tab else f"h:p:{page}"  # "Keep" returns to that tab
                 buttons = [[Button.inline(t(lang, "btn_yes_clear"), b"h:cy"),
-                            Button.inline(t(lang, "btn_keep"), f"h:p:{page}".encode())]]
+                            Button.inline(t(lang, "btn_keep"), back.encode())]]
                 await _edit(event, t(lang, "confirm_clear"), buttons)
             case ["cy"]:
                 await self._db.clear_history(user.id)
