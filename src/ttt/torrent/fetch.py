@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import logging
 import socket
 from urllib.parse import urljoin, urlsplit
 
 import httpx
 
 from .validate import InvalidTorrent, TorrentSource, parse_torrent_bytes
+
+log = logging.getLogger(__name__)
 
 MAX_REDIRECTS = 3
 TIMEOUT = 15.0
@@ -29,8 +32,12 @@ async def _assert_public(url: str) -> None:
         infos = await asyncio.get_running_loop().getaddrinfo(
             parts.hostname, port, type=socket.SOCK_STREAM
         )
-    except (socket.gaierror, UnicodeError):
+    except UnicodeError:
         raise InvalidTorrent("err_bad_url") from None
+    except socket.gaierror as exc:
+        # The name doesn't exist, or DNS isn't working on the server.
+        log.info("could not resolve %s: %s", parts.hostname, exc)
+        raise InvalidTorrent("err_unreachable") from None
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
         if not ip.is_global or ip.is_multicast:
@@ -65,6 +72,11 @@ async def fetch_torrent(url: str, max_bytes: int) -> TorrentSource:
                         if len(body) > max_bytes:
                             raise InvalidTorrent("err_torrent_too_big")
                     return parse_torrent_bytes(bytes(body), max_bytes)
-            except httpx.HTTPError:
+            except (httpx.TransportError, httpx.TimeoutException) as exc:
+                # Connection refused/reset, TLS failure or timeout: the site is unreachable.
+                log.info("could not reach %s: %r", urlsplit(url).hostname, exc)
+                raise InvalidTorrent("err_unreachable") from None
+            except httpx.HTTPError as exc:
+                log.info("fetching %s failed: %r", urlsplit(url).hostname, exc)
                 raise InvalidTorrent("err_url_fetch") from None
         raise InvalidTorrent("err_url_fetch")

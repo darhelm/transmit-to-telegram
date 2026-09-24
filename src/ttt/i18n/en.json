@@ -14,6 +14,7 @@
   "err_torrent_too_big": "❌ That .torrent file is too large (max 5 MB).",
   "err_bad_url": "❌ That link can't be used. Only public http(s) links to .torrent files are allowed.",
   "err_url_fetch": "❌ Couldn't download a .torrent file from that link.",
+  "err_unreachable": "❌ Couldn't reach that site. It may be down, or blocked from the server. Try again later, or send the .torrent file itself.",
   "err_dangerous": "❌ Rejected: this torrent contains a file that isn't allowed:\n<code>{detail}</code>",
   "err_metadata_timeout": "❌ Couldn't get this torrent's details — nobody sharing it answered. Try again later.",
   "err_too_large": "❌ This torrent needs {need} of space, but the server only has {capacity}. It can't be downloaded.",
