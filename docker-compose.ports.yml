@@ -1,0 +1,7 @@
+# Optional: lets other peers connect in, which usually makes downloads faster.
+# Enabled by PUBLISH_PORT=1 in .env (the Makefile adds this file automatically).
+services:
+  bot:
+    ports:
+      - "${TORRENT_PORT:-6881}:${TORRENT_PORT:-6881}/tcp"
+      - "${TORRENT_PORT:-6881}:${TORRENT_PORT:-6881}/udp"

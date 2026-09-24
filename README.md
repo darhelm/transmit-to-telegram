@@ -1,0 +1,130 @@
+# transmit-to-telegram
+
+A Telegram bot that downloads torrents on your server and sends the files to you in Telegram.
+
+1. Send the bot a **magnet link**, a **link to a .torrent file**, or a **.torrent file**.
+2. The bot checks the torrent: its size, whether it fits on the server, and whether it contains unsafe file types. It then tells you how big it is and roughly how long it will take.
+3. You press **Download** (or **Cancel**).
+4. The bot downloads the torrent and sends it to you:
+   - a single file up to 2 GB → sent as-is
+   - several files up to 2 GB → sent as one `name.zip`
+   - anything bigger → one zip, cut into `name_part01.zip`, `name_part02.zip`, … (see [Joining split downloads](#joining-split-downloads))
+5. **One minute later everything is deleted**: the files and messages in the chat, and the files on the server. Save or forward what you need before then. If someone sends the same torrent again within that minute, the bot re-sends it instantly and the minute starts over.
+
+Only people the admin authorizes can use the bot. Everyone else is ignored completely.
+
+## Requirements
+
+- A Linux server (or any machine) with Docker and Docker Compose v2
+- A bot token from [@BotFather](https://t.me/BotFather)
+- An `API_ID` and `API_HASH` from [my.telegram.org](https://my.telegram.org) → *API development tools*.
+  Telegram only lets bots upload files over 50 MB through this API, so these are required for anything up to 2 GB.
+- Your numeric Telegram user ID (e.g. from [@userinfobot](https://t.me/userinfobot)). This account becomes the admin.
+
+## Setup
+
+```sh
+make env        # creates .env from .env.example with your user/group IDs
+nano .env       # fill in BOT_TOKEN, ADMIN_ID, API_ID, API_HASH
+make up         # builds the image and starts the bot
+make logs       # check it logged in
+```
+
+Then open your bot in Telegram, send `/start`, and choose a language.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `make env` | Create `.env` from the template (never overwrites an existing one) |
+| `make up` | Build and start the bot in the background |
+| `make down` | Stop the bot (data is kept) |
+| `make restart` | Restart the bot |
+| `make logs` | Follow the logs |
+| `make ps` | Show container status |
+| `make test` | Run the linter and tests inside a container, with no network |
+| `make lint` | Run the linter only |
+| `make clean` | Remove the container and images (keeps `./data`) |
+| `make purge` | Delete `./data`: users, settings, session, downloads (asks first) |
+
+## Using the bot
+
+**Everyone:** the keyboard has **📥 Send torrent** and **🌐 Language** (English / فارسی). You can also just paste a link or drop a `.torrent` file at any time. `/cancel` stops your current download.
+
+Each user can run one download at a time. Downloads from different users run in parallel as long as they fit in the storage. If there isn't room right now, you're put in the queue and shown an estimated start time. That message stays until your file is sent.
+
+**Admin** (the `ADMIN_ID` account) also gets:
+
+- **👥 Users**: everyone who has been added, shown by ID and @username. Tap someone to **Authorize**, **Ban**, **Unban** or **Remove** them. **Add by ID** and **Ban by ID** accept a numeric ID, a message forwarded from that person, or a shared contact.
+- **👤 Pick a contact**: opens Telegram's contact picker. The bot reads the chosen user's ID and shows their card.
+- **💾 Storage**: shows disk usage and lets you set a storage limit in GB. The bot never uses more than this limit or the real free disk space minus a safety margin, whichever is smaller.
+- `/allow ID`, `/ban ID`, `/unban ID`. You can also reply to a forwarded message with `/allow` or `/ban`.
+
+Banning or removing someone also cancels any download they have running.
+
+## Joining split downloads
+
+Downloads over the part size (1950 MB by default) arrive as `name_part01.zip`, `name_part02.zip`, …. The bot also sends these instructions:
+
+1. Save **all** the parts into the same folder.
+2. Join them into one zip, from a terminal in that folder:
+   - **Windows** (Command Prompt): `copy /b "name_part*.zip" "name.zip"`
+   - **Mac** (Terminal): `cat "name"_part*.zip > "name.zip"`
+   - **Linux**: `cat "name"_part*.zip > "name.zip"`
+3. Open `name.zip` like any other zip. You can delete the parts afterwards.
+
+The part numbers are zero-padded (`01`, `02`, … `10`), so the parts sort in the right order for these commands.
+
+## Configuration
+
+All settings are in `.env`. `.env.example` documents each one. The ones you're most likely to change:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PART_SIZE_MB` | 1950 | Size of each zip part (Telegram's limit is 2000 MB) |
+| `MAX_ACTIVE_DOWNLOADS` | 3 | Downloads (one per user) that may run at the same time |
+| `CLEANUP_DELAY_SEC` | 60 | How long files and messages stay before being deleted |
+| `STALL_TIMEOUT_MIN` | 15 | A download with no progress this long counts as broken |
+| `BLOCKED_EXTENSIONS` | exe, msi, bat, … | Torrents containing these file types are rejected |
+| `PUBLISH_PORT` | 0 | `1` opens `TORRENT_PORT` on the host for faster downloads |
+| `MEM_LIMIT` / `CPU_LIMIT` | 1g / 1.0 | Container resource limits |
+
+## How it behaves when things go wrong
+
+- **Broken or stalled download:** retried up to 3 times, resuming from what was already downloaded. If it still fails, the user is told and the next queued download starts.
+- **Failed upload to Telegram:** each file or part is retried up to 3 times.
+- **Magnet link with no peers:** gives up after `METADATA_TIMEOUT_SEC` and tells the user.
+- **No reply to the confirmation:** cancelled after `CONFIRM_TIMEOUT_SEC`.
+- **Admin lowers the storage limit:** queued downloads that no longer fit are removed from the queue, and their users are told.
+- **Bot restarts mid-download:** the download is stopped, the user is asked to send it again, and any pending chat and file deletions still happen.
+
+## Security
+
+- The container runs as your user (never root). Its filesystem is read-only, it has all Linux capabilities dropped, and `no-new-privileges` is set. It also has process, memory and CPU limits.
+- It can only write to `./data`, which holds the SQLite database, the Telegram session and downloads in progress. Nothing else on the host is mounted. There's no Docker socket, no privileged mode and no host networking.
+- By default no ports are opened. UPnP, NAT-PMP and local peer discovery are off, so the bot doesn't touch your router or LAN. Nothing is seeded after a download finishes.
+- Links to `.torrent` files are only fetched from public addresses. Private, loopback and link-local addresses (including cloud metadata endpoints) are refused, including after redirects. Files are capped at 5 MB and must be real torrents.
+- Torrents are rejected if they contain blocked file types, symlinks, or paths that try to escape the download folder.
+- `.env` holds your bot token and API hash. `make env` makes it readable by you only. Don't commit it (it's in `.gitignore`).
+
+## Development
+
+The code is in `src/ttt/`:
+
+| Module | Role |
+|---|---|
+| `bot.py` | Telegram handlers, menus, admin panel |
+| `jobs.py` | Job lifecycle: check → confirm → queue → download → upload → cleanup |
+| `scheduling.py` | Queue decisions and start-time estimates (pure functions) |
+| `storage.py` | Space needed per job, limits, reservations |
+| `packager.py` | Raw file / zip / streamed `name_partNN.zip` parts |
+| `cleanup.py` | Saved schedule of chat messages and files to delete |
+| `torrent/` | Input validation, safe `.torrent` URL fetching, libtorrent engine |
+| `db.py` | SQLite (users, settings, jobs, pending deletions) |
+| `i18n/` | English and Persian strings |
+
+`make test` runs the linter and the test suite in a container.
+
+## Responsible use
+
+You're responsible for what you download. Only download content you have the right to download and share.

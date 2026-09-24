@@ -1,0 +1,20 @@
+import pytest
+
+from ttt.config import MIB, ConfigError, load_config
+
+BASE = {"BOT_TOKEN": "t", "ADMIN_ID": "1", "API_ID": "2", "API_HASH": "h"}
+
+
+def test_defaults():
+    cfg = load_config(BASE)
+    assert cfg.part_size == 1950 * MIB
+    assert ".exe" in cfg.blocked_extensions
+    assert cfg.cleanup_delay == 60
+
+
+@pytest.mark.parametrize("override", [
+    {"BOT_TOKEN": ""}, {"ADMIN_ID": "abc"}, {"PART_SIZE_MB": "2001"}, {"MAX_ACTIVE_DOWNLOADS": "0"},
+])
+def test_invalid(override):
+    with pytest.raises(ConfigError):
+        load_config({**BASE, **override})

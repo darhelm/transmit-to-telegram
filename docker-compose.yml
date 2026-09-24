@@ -1,0 +1,29 @@
+services:
+  bot:
+    build:
+      context: .
+      target: runtime
+    image: transmit-to-telegram:latest
+    container_name: transmit-to-telegram
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    # Runs as your user (set by `make env`), never as root.
+    user: "${PUID:-10001}:${PGID:-10001}"
+    volumes:
+      - ./data:/data  # database, Telegram session and downloads; nothing else is writable
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: ${MEM_LIMIT:-1g}
+    cpus: ${CPU_LIMIT:-1.0}
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

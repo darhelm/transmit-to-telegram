@@ -1,0 +1,43 @@
+[project]
+name = "transmit-to-telegram"
+version = "1.0.0"
+description = "Telegram bot that downloads torrents and sends the files to the chat"
+requires-python = ">=3.12"
+dependencies = [
+    "telethon==1.45.0",
+    "cryptg==0.6.0",
+    "libtorrent==2.0.14",
+    "aiosqlite==0.22.1",
+    "httpx==0.28.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6"]
+
+[project.scripts]
+ttt = "ttt.__main__:run"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"ttt.i18n" = ["*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "ASYNC"]
+# Quick metadata calls (mkdir, stat) in async code are fine here.
+ignore = ["ASYNC109", "ASYNC110", "ASYNC240", "SIM105"]
