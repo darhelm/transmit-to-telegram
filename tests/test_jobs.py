@@ -21,6 +21,7 @@ from ttt import jobs as jobs_mod  # noqa: E402
 from ttt.cleanup import Cleaner  # noqa: E402
 from ttt.config import load_config  # noqa: E402
 from ttt.db import Database  # noqa: E402
+from ttt.history import History  # noqa: E402
 from ttt.jobs import JobManager, JobState  # noqa: E402
 from ttt.storage import Storage, disk_usage_of  # noqa: E402
 from ttt.torrent.engine import DownloadStatus, TorrentMeta  # noqa: E402
@@ -131,7 +132,8 @@ async def env(tmp_path, monkeypatch):
     disk = {"free": 10**9}
     storage = Storage(db, cfg.downloads_dir, 0, disk_free=lambda p: disk["free"])
     cleaner = Cleaner(db, client, cfg.downloads_dir)
-    manager = JobManager(cfg, db, client, engine, storage, cleaner)
+    history = History(db, keep=50, days=30)
+    manager = JobManager(cfg, db, client, engine, storage, cleaner, history=history)
     ns = types.SimpleNamespace(cfg=cfg, db=db, client=client, engine=engine, storage=storage,
                                cleaner=cleaner, jobs=manager, disk=disk)
     yield ns
@@ -267,7 +269,9 @@ async def test_too_large_for_server_is_refused(env):
     job = await submit(env, 10)
     await asyncio.wait_for(job.task, 5)
     assert job.state == JobState.FAILED
-    assert "can't be downloaded" in env.client.texts[job.status_msg]
+    text = env.client.texts[job.status_msg]
+    assert "too large to download on this server" in text
+    assert "KB" not in text and "MB" not in text  # no sizes revealed
 
 
 async def test_same_torrent_within_window_is_resent(env):
@@ -404,3 +408,46 @@ async def test_sweep_deletes_only_old_unowned_files(env):
     assert sorted(p.name for p in removed) == ["997", "999"]
     assert (root / str(active.id)).exists() and (root / "998").exists()
     await run_to_end(env, active, confirm=False)
+
+
+async def outcomes(env, user_id):
+    return [e.outcome for e in await env.db.list_downloads(user_id, 0, 50)]
+
+
+async def test_history_records_sent_job_with_name_and_size(env):
+    job = await submit(env, 10)
+    await run_to_end(env, job)
+    (entry,) = await env.db.list_downloads(10, 0, 50)
+    assert (entry.outcome, entry.name, entry.size, entry.job_id) == (
+        "sent", "Show", 10 * KB, job.id)
+    assert entry.source_text == f"magnet:?xt=urn:btih:{HASH_A}"
+
+
+async def test_history_outcomes_for_every_ending(env):
+    declined = await submit(env, 10, HASH_A)
+    await run_to_end(env, declined, confirm=False)
+    assert await outcomes(env, 10) == ["cancelled"]
+
+    env.engine.failures_left = 100
+    broken = await submit(env, 20, HASH_B)
+    await run_to_end(env, broken)
+    assert await outcomes(env, 20) == ["failed"]
+    env.engine.failures_left = 0
+    await expire_cleanup(env, broken)  # its leftover files would count as reclaimable space
+
+    env.disk["free"] = 5 * KB
+    big = await submit(env, 30, "c" * 40)
+    await asyncio.wait_for(big.task, 5)
+    assert await outcomes(env, 30) == ["too_large"]
+
+
+async def test_history_marks_cancelled_mid_download(env):
+    await cancel_mid_download(env, 10)
+    assert await outcomes(env, 10) == ["cancelled"]
+
+
+async def test_resend_within_window_adds_no_entry(env):
+    job = await submit(env, 10)
+    await run_to_end(env, job)
+    await submit(env, 10, HASH_A)
+    assert await outcomes(env, 10) == ["sent"]

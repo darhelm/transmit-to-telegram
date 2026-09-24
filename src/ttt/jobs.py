@@ -33,6 +33,7 @@ from . import fmt
 from .cleanup import Cleaner
 from .config import Config
 from .db import Database
+from .history import History, outcome_for
 from .i18n import t
 from .packager import SourceFile, package, part_digits, remove_tree, safe_base_name
 from .scheduling import Busy, Planned, Queued, estimate_start, pick_startable
@@ -129,6 +130,7 @@ class Job:
     cleanup_at: float | None = None  # when its files get deleted
     resume: Kept | None = None  # a cancelled download of the same torrent to continue
     has_files: bool = False  # its download folder exists and is tracked for cleanup
+    history_id: int | None = None  # this job's download-history entry
 
     @property
     def grp(self) -> str:
@@ -176,13 +178,14 @@ class Target:
 
 class JobManager:
     def __init__(self, cfg: Config, db: Database, client: TelegramClient, engine: Engine,
-                 storage: Storage, cleaner: Cleaner):
+                 storage: Storage, cleaner: Cleaner, history: History | None = None):
         self.cfg = cfg
         self.db = db
         self.client = client
         self.engine = engine
         self.storage = storage
         self.cleaner = cleaner
+        self.history = history
         self.jobs: dict[int, Job] = {}  # every job until its cleanup has run
         self.by_user: dict[int, Job] = {}  # users' unfinished jobs
         self.by_hash: dict[str, Job] = {}  # torrents being processed
@@ -280,6 +283,11 @@ class JobManager:
         if job.resume is not None:
             await self.cleaner.schedule(files_grp(job.resume.job_id), PAUSED)
         await self.cleaner.track(job.grp, chat_id, [msg_id, status.id])
+        if self.history is not None:
+            try:
+                job.history_id = await self.history.record(user_id, job.id, source)
+            except Exception:
+                log.exception("could not record job %s in history", job.id)
         job.task = asyncio.create_task(self._lifecycle(job), name=f"job-{job.id}")
 
     def confirm(self, job_id: int, user_id: int) -> bool:
@@ -360,8 +368,7 @@ class JobManager:
         job.need = required_bytes(meta.files, self.cfg.part_size)
         snap = await self.storage.snapshot()
         if job.need > snap.capacity:
-            raise JobError("err_too_large", need=fmt.size(job.need),
-                           capacity=fmt.size(snap.capacity))
+            raise JobError("err_too_large")
 
         down_bps, up_bps = await self._speeds()
         payload = payload_size(meta.files)
@@ -372,6 +379,8 @@ class JobManager:
             delivery = t(job.lang, f"delivery_{job.mode}")
         await self.db.update_job(job.id, name=meta.name, total_bytes=payload,
                                  state=JobState.AWAITING.value)
+        if self.history is not None:
+            await self.history.describe(job.history_id, meta.name, payload)
         job.summary = t(job.lang, "summary", name=fmt.esc(meta.name), size=fmt.size(payload),
                         files=sum(1 for f in meta.files if not f.pad), seeds=meta.seeds,
                         peers=meta.peers, eta=fmt.duration(meta.total_size / down_bps, job.lang),
@@ -691,6 +700,11 @@ class JobManager:
     # --- ending -------------------------------------------------------------
 
     async def _finish(self, job: Job, state: JobState, key: str, kwargs: dict) -> None:
+        if self.history is not None:
+            try:
+                await self.history.finish(job.history_id, outcome_for(state.value, key))
+            except Exception:
+                log.exception("could not record the outcome of job %s", job.id)
         job.state = state
         async with self._lock:
             if job in self.queue:

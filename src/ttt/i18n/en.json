@@ -17,7 +17,7 @@
   "err_unreachable": "❌ Couldn't reach that site. It may be down, or blocked from the server. Try again later, or send the .torrent file itself.",
   "err_dangerous": "❌ Rejected: this torrent contains a file that isn't allowed:\n<code>{detail}</code>",
   "err_metadata_timeout": "❌ Couldn't get this torrent's details — nobody sharing it answered. Try again later.",
-  "err_too_large": "❌ This torrent needs {need} of space, but the server only has {capacity}. It can't be downloaded.",
+  "err_too_large": "❌ This torrent is too large to download on this server.",
   "err_too_large_now": "❌ The server's storage was reduced, and this torrent ({need}) no longer fits. It was removed from the queue.",
   "err_busy_user": "⏳ You already have a download in progress. Wait for it to finish, or send /cancel.",
   "err_busy_torrent": "⏳ This torrent is already being processed. Try again in a few minutes.",
