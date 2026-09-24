@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import time
 
-from telethon import Button
+from telethon import Button, errors
 
 from . import fmt
 from .db import Database, DownloadEntry, User
@@ -72,6 +72,13 @@ def render_entry(entry: DownloadEntry, page: int, lang: str | None) -> tuple[str
     return text, buttons
 
 
+async def _edit(event, text: str, buttons) -> None:
+    try:
+        await event.edit(text, buttons=buttons, parse_mode="html")
+    except errors.MessageNotModifiedError:
+        pass  # a repeated tap asked for what is already shown
+
+
 def _int(value: str) -> int | None:
     return int(value) if value.isdigit() else None
 
@@ -99,14 +106,14 @@ class HistoryMenu:
         match parts:
             case ["p", page] if _int(page) is not None:
                 text, buttons = await self._page(user, _int(page))
-                await event.edit(text, buttons=buttons, parse_mode="html")
+                await _edit(event, text, buttons)
             case ["e", entry_id, page] if _int(entry_id) is not None and _int(page) is not None:
                 entry = await self._db.get_download(user.id, _int(entry_id))
                 if entry is None:
                     await event.answer(t(lang, "history_missing"), alert=True)
                     return
                 text, buttons = render_entry(entry, _int(page), lang)
-                await event.edit(text, buttons=buttons, parse_mode="html")
+                await _edit(event, text, buttons)
             case ["a", entry_id] if _int(entry_id) is not None:
                 entry = await self._db.get_download(user.id, _int(entry_id))
                 if entry is None:
@@ -116,11 +123,11 @@ class HistoryMenu:
             case ["c", page] if _int(page) is not None:
                 buttons = [[Button.inline(t(lang, "btn_yes_clear"), b"h:cy"),
                             Button.inline(t(lang, "btn_keep"), f"h:p:{page}".encode())]]
-                await event.edit(t(lang, "confirm_clear"), buttons=buttons)
+                await _edit(event, t(lang, "confirm_clear"), buttons)
             case ["cy"]:
                 await self._db.clear_history(user.id)
-                await event.edit(t(lang, "history_cleared"),
-                                 buttons=[[Button.inline(t(lang, "btn_close"), b"h:x")]])
+                await _edit(event, t(lang, "history_cleared"),
+                            [[Button.inline(t(lang, "btn_close"), b"h:x")]])
             case ["x"]:
                 await event.delete()
             case _:
@@ -129,7 +136,8 @@ class HistoryMenu:
 
     async def _download_again(self, chat_id: int, user: User, entry: DownloadEntry) -> None:
         anchor = await self._client.send_message(
-            chat_id, t(user.lang, "again_anchor", name=entry.name or entry.info_hash[:16]))
+            chat_id, t(user.lang, "again_anchor", name=_name(entry, NAME_IN_CARD)),
+            parse_mode="html")
 
         async def get_source():
             return source_of(entry, self._max_bytes)

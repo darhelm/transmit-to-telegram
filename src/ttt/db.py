@@ -338,6 +338,16 @@ class Database:
             row = await cur.fetchone()
         return DownloadEntry(*row) if row else None
 
+    async def fail_running_downloads(self, job_ids: list[int]) -> None:
+        """History entries of jobs interrupted by a restart can't be running any more."""
+        if job_ids:
+            marks = ",".join("?" * len(job_ids))
+            await self._write(
+                f"UPDATE history_downloads SET outcome = 'failed' "
+                f"WHERE outcome = 'running' AND job_id IN ({marks})",
+                tuple(job_ids),
+            )
+
     async def clear_history(self, user_id: int) -> None:
         await self._write("DELETE FROM history_downloads WHERE user_id = ?", (user_id,))
 

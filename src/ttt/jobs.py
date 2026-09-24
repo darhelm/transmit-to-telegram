@@ -824,6 +824,7 @@ class JobManager:
         root = self.cfg.downloads_dir
         root.mkdir(parents=True, exist_ok=True)
         interrupted = await self.db.fail_unfinished_jobs()
+        await self.db.fail_running_downloads([job_id for job_id, _, _ in interrupted])
         kept_jobs = await self._keep_recent_downloads({job_id for job_id, _, _ in interrupted})
 
         for job_id, user_id, chat_id in interrupted:

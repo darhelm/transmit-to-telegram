@@ -47,6 +47,8 @@ def test_hostile_or_missing_names_are_escaped_and_short(name):
 
 
 class FakeEvent:
+    not_modified = False  # set True to mimic Telegram rejecting an identical edit
+
     def __init__(self, data, chat_id=7):
         self.data = data.encode()
         self.chat_id = chat_id
@@ -54,6 +56,9 @@ class FakeEvent:
         self.edits, self.answers, self.deleted = [], [], False
 
     async def edit(self, text, buttons=None, **kwargs):
+        if self.not_modified:
+            from telethon import errors
+            raise errors.MessageNotModifiedError(request=None)
         self.edits.append((text, buttons))
 
     async def answer(self, text=None, alert=False):
@@ -151,3 +156,21 @@ async def test_close_deletes_the_message(menu):
     event = FakeEvent("h:x")
     await menu.menu.on_callback(event, menu.alice)
     assert event.deleted
+
+
+@pytest.mark.parametrize("name", ["[Free upgrade](https://evil.example) **x**", "<b>x</b>",
+                                  "ن" * 5000])
+async def test_download_again_anchor_is_escaped_and_short(menu, name):
+    entry_id = await add(menu, 7, name=name)
+    await menu.menu.on_callback(FakeEvent(f"h:a:{entry_id}"), menu.alice)
+    ((_, text, kwargs),) = menu.client.sent
+    assert kwargs.get("parse_mode") == "html"  # never Telethon's default Markdown
+    assert "<b>" not in text and len(text) < 1000
+
+
+async def test_repeated_tap_with_unchanged_content_is_not_an_error(menu):
+    await add(menu, 7)
+    event = FakeEvent("h:p:0")
+    event.not_modified = True
+    await menu.menu.on_callback(event, menu.alice)  # must not raise
+    assert event.answers == [(None, False)]

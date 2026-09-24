@@ -451,3 +451,17 @@ async def test_resend_within_window_adds_no_entry(env):
     await run_to_end(env, job)
     await submit(env, 10, HASH_A)
     assert await outcomes(env, 10) == ["sent"]
+
+
+async def test_restart_marks_interrupted_history_entries_failed(env):
+    env.engine.hold = True
+    job = await submit(env, 10)
+    await until(lambda: job.state == JobState.AWAITING)
+    env.jobs.confirm(job.id, 10)
+    await until(lambda: job.state == JobState.DOWNLOADING and env.engine.starts == 1)
+    job.task.cancel()  # shutdown: not a user cancel, so _finish is skipped
+    with pytest.raises(asyncio.CancelledError):
+        await job.task
+    assert await outcomes(env, 10) == ["running"]
+    await env.jobs.recover()
+    assert await outcomes(env, 10) == ["failed"]
