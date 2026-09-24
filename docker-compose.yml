@@ -22,6 +22,7 @@ services:
     mem_limit: ${MEM_LIMIT:-1g}
     cpus: ${CPU_LIMIT:-1.0}
     networks: [default, search-internal]
+    depends_on: [search]
     restart: unless-stopped
     logging:
       driver: json-file

@@ -87,3 +87,59 @@ async def test_ban_clears_history(bot):
                               None, 50)
     await bot.bot._apply(1, "en", "ban", Target(7))
     assert await bot.db.count_downloads(7) == 0
+
+
+class FakeSearchMenu:
+    def __init__(self):
+        self.opened, self.callbacks, self.queries, self.ended = [], [], [], []
+        self.waiting = False
+
+    def awaiting_query(self, user_id):
+        return self.waiting
+
+    async def open(self, chat_id, user):
+        self.opened.append(user.id)
+
+    async def on_query(self, event, user, text):
+        self.queries.append(text)
+
+    async def on_callback(self, event, user):
+        self.callbacks.append(event.data)
+
+    async def end(self, user_id):
+        self.ended.append(user_id)
+
+
+class FakeSearchAdmin:
+    def __init__(self):
+        self.callbacks = []
+
+    async def open(self, chat_id, lang):
+        pass
+
+    async def on_callback(self, event, lang):
+        self.callbacks.append(event.data)
+
+
+@pytest.fixture
+async def sbot(bot):
+    bot.bot.search_menu = FakeSearchMenu()
+    bot.bot.search_admin = FakeSearchAdmin()
+    return bot
+
+
+def test_keyboard_has_search_and_admin_sites(sbot):
+    user_rows = texts(sbot.bot._main_keyboard("en", admin=False))
+    admin_rows = texts(sbot.bot._main_keyboard("en", admin=True))
+    assert "🔎 Search" in user_rows and "🔌 Search sites" not in user_rows
+    assert "🔌 Search sites" in admin_rows
+
+
+async def test_search_callbacks_are_routed(sbot):
+    await sbot.bot._on_callback(FakeCallback("s:abc:p:1", 7))
+    assert sbot.bot.search_menu.callbacks == [b"s:abc:p:1"]
+    await sbot.bot._on_callback(FakeCallback("sa:p:0", 7))  # not admin: ignored
+    assert sbot.bot.search_admin.callbacks == []
+    await sbot.db.set_status(1, AUTHORIZED)
+    await sbot.bot._on_callback(FakeCallback("sa:p:0", 1))
+    assert sbot.bot.search_admin.callbacks == [b"sa:p:0"]

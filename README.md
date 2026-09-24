@@ -59,6 +59,10 @@ Each user can run one download at a time. Downloads from different users run in 
 
 **🕘 History** lists your own past downloads (newest first) with how each ended — sent, failed, cancelled or too large. Tap one and **🔁 Download again** to retry it; it goes through the normal check and confirmation. Only you can see your history. The bot keeps your last 50 downloads for up to 30 days (`HISTORY_DOWNLOADS`, `HISTORY_DAYS`), and **🗑 Clear history** deletes it. Banning or removing a user deletes theirs.
 
+**🔎 Search** finds torrents without leaving Telegram: pick a category (or 🤷 Not sure to search every site), send a name, and browse the results 10 per page. Tap a number for details — size, seeders, date, site, and a link to the page on the site — then **⬇️ Download** to get it through the usual check, confirm and send steps. If something is too large for the server, the bot says so and offers to go back to the results. ✖ Cancel or 🏠 Main menu closes the search; an untouched search closes itself after 10 minutes. Your searches are listed in 🕘 History → 🔎 Searches, where one tap searches again.
+
+The admin's **🔌 Search sites** shows which sites work (✅), are failing (⚠️) or are turned off (⛔), lets you turn any site off or on, switch the 🔞 Adult category (on by default), and re-check all sites now. The bot also messages the admin when a site stops working, starts working again, or has an update waiting for `make plugins-update`.
+
 **Admin** (the `ADMIN_ID` account) also gets:
 
 - **👥 Users**: everyone who has been added, shown by ID and @username. Tap someone to **Authorize**, **Ban**, **Unban** or **Remove** them. **Add by ID** and **Ban by ID** accept a numeric ID, a message forwarded from that person, or a shared contact.

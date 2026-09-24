@@ -39,13 +39,16 @@ class Target:
 
 class Bot:
     def __init__(self, cfg: Config, db: Database, client: TelegramClient,
-                 jobs: JobManager, storage: Storage, history_menu: HistoryMenu):
+                 jobs: JobManager, storage: Storage, history_menu: HistoryMenu,
+                 search_menu=None, search_admin=None):
         self.cfg = cfg
         self.db = db
         self.client = client
         self.jobs = jobs
         self.storage = storage
         self.history_menu = history_menu
+        self.search_menu = search_menu
+        self.search_admin = search_admin
         self._admin_input: str | None = None  # "allow" | "ban" | "limit"
 
     def register(self) -> None:
@@ -74,11 +77,11 @@ class Bot:
 
     def _main_keyboard(self, lang: str | None, admin: bool):
         rows = [[Button.text(t(lang, "btn_send"), resize=True, persistent=True),
-                 Button.text(t(lang, "btn_history")),
-                 Button.text(t(lang, "btn_lang"))]]
+                 Button.text(t(lang, "btn_search"))],
+                [Button.text(t(lang, "btn_history")), Button.text(t(lang, "btn_lang"))]]
         if admin:
             rows.append([Button.text(t(lang, "btn_users")), Button.text(t(lang, "btn_storage"))])
-            rows.append([Button(
+            rows.append([Button.text(t(lang, "btn_search_sites")), Button(
                 types.KeyboardButton(t(lang, "btn_pick"), types.InputButtonTypeRequestPeer(
                     button_id=PICK_BUTTON_ID,
                     peer_type=types.RequestPeerTypeUser(bot=False),
@@ -128,6 +131,14 @@ class Bot:
             if command == "/history" or text in variants("btn_history"):
                 await self.history_menu.open(event.chat_id, user)
                 return
+            if self.search_menu is not None:
+                if command == "/search" or text in variants("btn_search"):
+                    await self.search_menu.open(event.chat_id, user)
+                    return
+                if (self.search_menu.awaiting_query(user.id) and not command
+                        and event.message.document is None and extract_link(text) is None):
+                    await self.search_menu.on_query(event, user, text)
+                    return
             if admin and await self._admin_message(event, user, text, command):
                 return
             if text in variants("btn_send"):
@@ -153,6 +164,8 @@ class Bot:
         await self._send(chat_id, text, buttons=self._main_keyboard(lang, admin))
 
     async def _cancel(self, event, user: User) -> None:
+        if self.search_menu is not None:
+            await self.search_menu.end(user.id)
         if self.is_admin(user.id) and self._admin_input:
             self._admin_input = None
             await event.respond(t(user.lang, "input_cancelled"))
@@ -209,6 +222,10 @@ class Bot:
 
         if command == "/help":
             await event.respond(t(lang, "help_admin"))
+            return True
+        if self.search_admin is not None and (command == "/sites"
+                                              or text in variants("btn_search_sites")):
+            await self.search_admin.open(event.chat_id, lang)
             return True
         if command == "/users" or text in variants("btn_users"):
             await self._show_users(event.chat_id, lang, page=0)
@@ -447,6 +464,11 @@ class Bot:
                 await event.answer()
             elif data.startswith("h:"):
                 await self.history_menu.on_callback(event, user)
+            elif data.startswith("s:") and self.search_menu is not None:
+                await self.search_menu.on_callback(event, user)
+            elif data.startswith("sa:") and self.is_admin(user.id) \
+                    and self.search_admin is not None:
+                await self.search_admin.on_callback(event, lang)
             elif data.startswith("adm:") and self.is_admin(user.id):
                 await self._admin_callback(event, lang, data[4:])
             else:

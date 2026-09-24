@@ -18,6 +18,12 @@ from .db import AUTHORIZED, Database
 from .history import History
 from .history_menu import HistoryMenu
 from .jobs import JobManager
+from .search.admin import SearchAdmin
+from .search.alerts import Alerts
+from .search.client import SearchClient
+from .search.menu import SearchMenu
+from .search.session import SessionStore
+from .search.settings import SearchSettings
 from .storage import Storage
 from .torrent.engine import Engine
 
@@ -43,8 +49,25 @@ async def main() -> None:
     cleaner = Cleaner(db, client, cfg.downloads_dir)
     history = History(db, cfg.history_downloads, cfg.history_days)
     jobs = JobManager(cfg, db, client, engine, storage, cleaner, history=history)
-    history_menu = HistoryMenu(db, client, jobs, cfg.max_torrent_file_bytes)
-    Bot(cfg, db, client, jobs, storage, history_menu).register()
+    search_client = SearchClient(cfg.search_url)
+    search_settings = SearchSettings(db)
+    search_menu = SearchMenu(db, client, search_client, jobs, storage,
+                             SessionStore(cfg.search_session_min * 60), search_settings,
+                             history_keep=cfg.history_searches,
+                             max_torrent_bytes=cfg.max_torrent_file_bytes)
+    search_admin = SearchAdmin(client, search_client, search_settings)
+    history_menu = HistoryMenu(db, client, jobs, cfg.max_torrent_file_bytes,
+                               rerun_search=search_menu.start_search)
+    Bot(cfg, db, client, jobs, storage, history_menu, search_menu, search_admin).register()
+
+    async def notify_admin(text: str) -> None:
+        await client.send_message(cfg.admin_id, text, parse_mode="html")
+
+    async def admin_lang():
+        admin = await db.get_user(cfg.admin_id)
+        return admin.lang if admin else None
+
+    alerts = Alerts(search_client, search_settings, notify_admin, admin_lang)
 
     await jobs.recover()
     background = [
@@ -52,6 +75,8 @@ async def main() -> None:
         asyncio.create_task(jobs.run_queue_ticker(), name="queue"),
         asyncio.create_task(jobs.run_orphan_sweeper(), name="sweeper"),
         asyncio.create_task(history.run_purger(), name="history-purge"),
+        asyncio.create_task(search_menu.expire_loop(), name="search-expiry"),
+        asyncio.create_task(alerts.run(), name="search-alerts"),
     ]
 
     stop = asyncio.Event()
