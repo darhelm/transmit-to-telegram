@@ -25,3 +25,11 @@ def test_history_defaults_and_limits():
     assert (cfg.history_downloads, cfg.history_days) == (50, 30)
     with pytest.raises(ConfigError):
         load_config({**BASE, "HISTORY_DAYS": "0"})
+
+
+def test_search_defaults():
+    cfg = load_config(BASE)
+    assert (cfg.search_url, cfg.search_session_min, cfg.history_searches) == (
+        "http://search:8080", 10, 20)
+    with pytest.raises(ConfigError):
+        load_config({**BASE, "SEARCH_URL": "file:///etc/passwd"})

@@ -59,6 +59,14 @@ CREATE TABLE IF NOT EXISTS history_downloads (
     outcome     TEXT NOT NULL DEFAULT 'running'
 );
 CREATE INDEX IF NOT EXISTS history_downloads_user ON history_downloads (user_id, id);
+CREATE TABLE IF NOT EXISTS history_searches (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    category   TEXT NOT NULL,
+    query      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS history_searches_user ON history_searches (user_id, id);
 """
 
 AUTHORIZED = "authorized"
@@ -97,6 +105,15 @@ class DownloadEntry:
     source_text: str | None
     source_blob: bytes | None
     outcome: str
+
+
+@dataclass(frozen=True)
+class SearchEntry:
+    id: int
+    user_id: int
+    created_at: int
+    category: str
+    query: str
 
 
 _ENTRY_COLS = ("id, user_id, created_at, job_id, name, size, info_hash, source_kind, "
@@ -163,6 +180,7 @@ class Database:
 
     async def delete_user(self, user_id: int) -> None:
         await self.conn.execute("DELETE FROM history_downloads WHERE user_id = ?", (user_id,))
+        await self.conn.execute("DELETE FROM history_searches WHERE user_id = ?", (user_id,))
         await self._write("DELETE FROM users WHERE id = ?", (user_id,))
 
     async def list_users(self, offset: int, limit: int) -> list[User]:
@@ -349,8 +367,52 @@ class Database:
             )
 
     async def clear_history(self, user_id: int) -> None:
+        await self.conn.execute("DELETE FROM history_searches WHERE user_id = ?", (user_id,))
         await self._write("DELETE FROM history_downloads WHERE user_id = ?", (user_id,))
 
     async def purge_history(self, before: int) -> int:
-        cur = await self._write("DELETE FROM history_downloads WHERE created_at < ?", (before,))
-        return cur.rowcount
+        searches = await self.conn.execute(
+            "DELETE FROM history_searches WHERE created_at < ?", (before,))
+        downloads = await self._write(
+            "DELETE FROM history_downloads WHERE created_at < ?", (before,))
+        return searches.rowcount + downloads.rowcount
+
+    # --- search history ---
+
+    async def add_search(self, user_id: int, category: str, query: str, keep: int) -> int:
+        cur = await self.conn.execute(
+            "INSERT INTO history_searches (user_id, created_at, category, query) "
+            "VALUES (?, ?, ?, ?)",
+            (user_id, int(time.time()), category, query),
+        )
+        entry_id = cur.lastrowid
+        await self._write(
+            "DELETE FROM history_searches WHERE user_id = ? AND id NOT IN ("
+            "SELECT id FROM history_searches WHERE user_id = ? ORDER BY id DESC LIMIT ?)",
+            (user_id, user_id, keep),
+        )
+        return entry_id
+
+    async def list_searches(self, user_id: int, offset: int, limit: int) -> list[SearchEntry]:
+        async with self.conn.execute(
+            "SELECT id, user_id, created_at, category, query FROM history_searches "
+            "WHERE user_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
+            (user_id, limit, offset),
+        ) as cur:
+            return [SearchEntry(*row) async for row in cur]
+
+    async def count_searches(self, user_id: int) -> int:
+        async with self.conn.execute(
+            "SELECT COUNT(*) FROM history_searches WHERE user_id = ?", (user_id,)
+        ) as cur:
+            (count,) = await cur.fetchone()
+        return count
+
+    async def get_search(self, user_id: int, entry_id: int) -> SearchEntry | None:
+        async with self.conn.execute(
+            "SELECT id, user_id, created_at, category, query FROM history_searches "
+            "WHERE id = ? AND user_id = ?",
+            (entry_id, user_id),
+        ) as cur:
+            row = await cur.fetchone()
+        return SearchEntry(*row) if row else None

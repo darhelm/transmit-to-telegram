@@ -40,6 +40,9 @@ class Config:
     cancelled_keep: float
     history_downloads: int
     history_days: int
+    search_url: str
+    search_session_min: int
+    history_searches: int
     blocked_extensions: frozenset[str]
     torrent_port: int
     safety_margin: int
@@ -105,6 +108,10 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
     except ValueError:
         raise ConfigError("ADMIN_ID and API_ID must be integers") from None
 
+    search_url = env.get("SEARCH_URL", "http://search:8080").strip().rstrip("/")
+    if not search_url.startswith(("http://", "https://")):
+        raise ConfigError("SEARCH_URL must be an http(s) URL")
+
     return Config(
         bot_token=_required(env, "BOT_TOKEN"),
         admin_id=admin_id,
@@ -122,6 +129,9 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         cancelled_keep=_int(env, "CANCELLED_KEEP_SEC", 300, lo=10, hi=24 * 3600),
         history_downloads=_int(env, "HISTORY_DOWNLOADS", 50, lo=1, hi=1000),
         history_days=_int(env, "HISTORY_DAYS", 30, lo=1, hi=3650),
+        search_url=search_url,
+        search_session_min=_int(env, "SEARCH_SESSION_MIN", 10, lo=1, hi=24 * 60),
+        history_searches=_int(env, "HISTORY_SEARCHES", 20, lo=1, hi=500),
         blocked_extensions=parse_extensions(
             env.get("BLOCKED_EXTENSIONS", DEFAULT_BLOCKED_EXTENSIONS)
         ),

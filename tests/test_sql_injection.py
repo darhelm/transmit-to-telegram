@@ -43,6 +43,7 @@ async def test_hostile_text_is_stored_verbatim(db, payload):
 
     entry = await db.add_download(42, job, "ab" * 20, "magnet", payload, payload.encode(), 50)
     await db.describe_download(entry, payload, 1)
+    search = await db.add_search(42, "all", payload, 20)
     user = await db.get_user(42)
     assert (user.username, user.first_name) == (payload, payload)
     async with db.conn.execute("SELECT name FROM jobs WHERE id = ?", (job,)) as cur:
@@ -51,6 +52,7 @@ async def test_hostile_text_is_stored_verbatim(db, payload):
     stored = await db.get_download(42, entry)
     assert (stored.name, stored.source_text, stored.source_blob) == (
         payload, payload, payload.encode())
+    assert (await db.get_search(42, search)).query == payload
     assert await db.group_exists(payload)
     assert await tables(db) == before
     assert await db.count_users() == 1
