@@ -27,8 +27,18 @@ class FakeMenu:
 
 
 class FakeJobs:
+    def __init__(self):
+        self.submitted = []
+
     def cancel_user(self, user_id):
         return False
+
+    async def ephemeral(self, chat_id, msg_ids):
+        pass
+
+    async def submit(self, user_id, chat_id, lang, msg_id, get_source, too_large_buttons=None,
+                     extra_msgs=()):
+        self.submitted.append((msg_id, list(extra_msgs)))
 
 
 class FakeClient:
@@ -224,3 +234,21 @@ async def test_cancel_closes_only_the_search_when_one_is_open(waiting):
     waiting.bot.search_menu.active_session = False
     await waiting.bot._on_message(FakeMessageEvent(7, "/cancel"))
     assert waiting.cancelled == [7]
+
+
+async def test_send_torrent_prompt_is_handed_to_the_next_download(bot):
+    tap = FakeMessageEvent(7, "📥 Send torrent")
+    await bot.bot._on_message(tap)
+    link = FakeMessageEvent(7, "magnet:?xt=urn:btih:" + "a" * 40)
+    link.id = 9
+    await bot.bot._on_message(link)
+    assert bot.bot.jobs.submitted == [(9, [5, 6])]  # tap 5 + the bot's prompt 6
+    again = FakeMessageEvent(7, "magnet:?xt=urn:btih:" + "b" * 40)
+    await bot.bot._on_message(again)
+    assert bot.bot.jobs.submitted[-1][1] == []  # used once only
+
+
+def test_welcome_mentions_search():
+    from ttt.i18n import t
+    assert "🔎 Search" in t("en", "welcome", delay="1 min")
+    assert "🔎 جستجو" in t("fa", "welcome", delay="۱ دقیقه")

@@ -25,7 +25,7 @@ from ttt.history import History  # noqa: E402
 from ttt.jobs import JobManager, JobState  # noqa: E402
 from ttt.storage import Storage, disk_usage_of  # noqa: E402
 from ttt.torrent.engine import DownloadStatus, TorrentMeta  # noqa: E402
-from ttt.torrent.validate import TorrentFile, parse_magnet  # noqa: E402
+from ttt.torrent.validate import InvalidTorrent, TorrentFile, parse_magnet  # noqa: E402
 
 HASH_A = "a" * 40
 HASH_B = "b" * 40
@@ -481,3 +481,31 @@ async def test_too_large_job_can_carry_extra_buttons(env):
     job = env.jobs.by_user[10]
     await asyncio.wait_for(job.task, 5)
     assert env.client.buttons[job.status_msg] == marker
+
+
+async def test_prompt_messages_go_with_the_job_instead_of_their_own_timer(env):
+    await env.jobs.ephemeral(10, [900, 901])  # the "Send torrent" tap and the bot's prompt
+    source = parse_magnet(f"magnet:?xt=urn:btih:{HASH_A}")
+
+    async def get_source():
+        return source
+
+    await env.jobs.submit(10, 10, "en", 1, get_source, extra_msgs=[900, 901])
+    job = env.jobs.by_user[10]
+    async with env.db.conn.execute(
+            "SELECT DISTINCT grp FROM cleanup WHERE msg_id IN (900, 901)") as cur:
+        assert [row[0] async for row in cur] == [job.grp]
+    await run_to_end(env, job)
+    await expire_cleanup(env, job)
+    assert {900, 901} <= set(env.client.deleted)
+
+
+async def test_prompt_messages_are_cleaned_when_the_torrent_is_rejected(env):
+    async def bad_source():
+        raise InvalidTorrent()
+
+    await env.jobs.submit(10, 10, "en", 1, bad_source, extra_msgs=[900])
+    await env.db.conn.execute("UPDATE cleanup SET delete_at = 0")
+    await env.db.conn.commit()
+    await env.cleaner.tick()
+    assert 900 in env.client.deleted

@@ -2,7 +2,7 @@
   "lang_name": "English",
   "choose_lang": "Choose your language:",
   "lang_set": "Language set to English.",
-  "welcome": "Send me a magnet link, a link to a .torrent file, or a .torrent file. I'll download it and send it to you here.\n\nFiles are deleted from this chat and from the server {delay} after they're sent, so save them right away.",
+  "welcome": "Send me a magnet link, a link to a .torrent file, or a .torrent file, or tap 🔎 Search to find one by name. I'll download it and send it to you here.\n\nFiles are deleted from this chat and from the server {delay} after they're sent, so save them right away.",
   "help_admin": "Admin commands:\n/users — manage who can use the bot\n/storage — storage limit and usage\n/allow ID — authorize a user\n/ban ID — ban a user\n/unban ID — unban a user\nYou can also reply /allow or /ban to a message forwarded from someone.",
   "btn_send": "📥 Send torrent",
   "btn_lang": "🌐 Language",

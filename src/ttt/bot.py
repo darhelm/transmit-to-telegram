@@ -52,6 +52,8 @@ class Bot:
         self.search_menu = search_menu
         self.search_admin = search_admin
         self._admin_input: str | None = None  # "allow" | "ban" | "limit"
+        # each user's last "Send torrent" tap + prompt, handed to their next download
+        self._prompts: dict[int, list[int]] = {}
 
     def register(self) -> None:
         self.client.add_event_handler(self._on_message, events.NewMessage(incoming=True))
@@ -141,7 +143,9 @@ class Bot:
                 return
             if text in variants("btn_send"):
                 msg = await event.respond(t(lang, "send_prompt"))
+                # deleted after the usual delay if unused; otherwise with the download
                 await self.jobs.ephemeral(event.chat_id, [event.id, msg.id])
+                self._prompts[user.id] = [event.id, msg.id]
                 return
             if self._is_search_query(event, user, text, command):
                 await self.search_menu.on_query(event, user, text)
@@ -208,7 +212,8 @@ class Bot:
                 data = await self.client.download_media(message, file=bytes)
                 return parse_torrent_bytes(data or b"", max_bytes)
 
-            await self.jobs.submit(user.id, event.chat_id, lang, event.id, from_file)
+            await self.jobs.submit(user.id, event.chat_id, lang, event.id, from_file,
+                                   extra_msgs=self._prompts.pop(user.id, []))
             return
 
         link = extract_link(text)
@@ -222,7 +227,8 @@ class Bot:
                 return parse_magnet(value)
             return await fetch_torrent(value, max_bytes)
 
-        await self.jobs.submit(user.id, event.chat_id, lang, event.id, from_link)
+        await self.jobs.submit(user.id, event.chat_id, lang, event.id, from_link,
+                               extra_msgs=self._prompts.pop(user.id, []))
 
     async def _reject(self, event, lang: str, key: str) -> None:
         msg = await event.respond(t(lang, key))

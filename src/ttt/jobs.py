@@ -22,7 +22,7 @@ import mimetypes
 import os
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -241,10 +241,16 @@ class JobManager:
 
     async def submit(self, user_id: int, chat_id: int, lang: str, msg_id: int,
                      get_source: Callable[[], Awaitable[TorrentSource]],
-                     too_large_buttons: list | None = None) -> None:
+                     too_large_buttons: list | None = None,
+                     extra_msgs: Iterable[int] = ()) -> None:
+        """extra_msgs: messages that belong to this request (e.g. the "Send torrent" tap
+        and prompt). They leave their own timer and are cleaned up with the request."""
+        extra = list(extra_msgs)
+        for extra_id in extra:
+            await self.cleaner.forget(chat_id, extra_id)
         if self.user_busy(user_id):
             reply = await self._send(chat_id, t(lang, "err_busy_user"), reply_to=msg_id)
-            await self.ephemeral(chat_id, [msg_id, reply.id])
+            await self.ephemeral(chat_id, [msg_id, reply.id, *extra])
             return
 
         status = await self._send(chat_id, t(lang, "checking"), reply_to=msg_id)
@@ -252,13 +258,13 @@ class JobManager:
             source = await get_source()
         except InvalidTorrent as exc:
             await self._edit(chat_id, status.id, t(lang, exc.code, detail=fmt.esc(exc)))
-            await self.ephemeral(chat_id, [msg_id, status.id])
+            await self.ephemeral(chat_id, [msg_id, status.id, *extra])
             return
 
         sent = self.sent.get(source.info_hash)
         if sent is not None and not sent.busy:
             target = Target(chat_id, lang, status.id, sent.job.grp)
-            await self._resend(sent, target, msg_id)
+            await self._resend(sent, target, msg_id, extra)
             return
 
         async with self._lock:
@@ -281,11 +287,11 @@ class JobManager:
                     job.resume = kept
         if busy_key is not None:
             await self._edit(chat_id, status.id, t(lang, busy_key))
-            await self.ephemeral(chat_id, [msg_id, status.id])
+            await self.ephemeral(chat_id, [msg_id, status.id, *extra])
             return
         if job.resume is not None:
             await self.cleaner.schedule(files_grp(job.resume.job_id), PAUSED)
-        await self.cleaner.track(job.grp, chat_id, [msg_id, status.id])
+        await self.cleaner.track(job.grp, chat_id, [msg_id, status.id, *extra])
         if self.history is not None:
             try:
                 job.history_id = await self.history.record(user_id, job.id, source)
@@ -672,12 +678,14 @@ class JobManager:
 
     # --- re-sending within the cleanup window --------------------------------
 
-    async def _resend(self, sent: Sent, target: Target, request_msg: int) -> None:
+    async def _resend(self, sent: Sent, target: Target, request_msg: int,
+                      extra: list[int] = ()) -> None:
         job = sent.job
         sent.busy = True
         await self.cleaner.schedule(job.grp, PAUSED)
         await self.cleaner.schedule(job.files_grp, PAUSED)
-        await self.cleaner.track(job.grp, target.chat_id, [request_msg, target.status_msg])
+        await self.cleaner.track(job.grp, target.chat_id,
+                                 [request_msg, target.status_msg, *extra])
         try:
             try:
                 for document in sent.documents:
