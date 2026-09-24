@@ -137,5 +137,14 @@
   "history_tab_downloads": "📥 دانلودها",
   "history_tab_searches": "🔎 جستجوها",
   "history_searches_title": "🕘 <b>جستجوهای شما</b> · صفحه {page}/{pages}\nبرای جستجوی دوباره روی هر کدام بزنید.",
-  "history_searches_empty": "🕘 هنوز چیزی جستجو نکرده‌اید."
+  "history_searches_empty": "🕘 هنوز چیزی جستجو نکرده‌اید.",
+  "sa_title": "🔌 <b>سایت‌های جستجو</b> · صفحه {page}/{pages}\n✅ فعال: {healthy} · ⚠️ خراب: {failing} · ⛔ خاموش: {off} · ❔ هنوز بررسی نشده: {unknown}\nبرای خاموش یا روشن کردن هر سایت روی آن بزنید. 🆕 یعنی نسخهٔ جدید موجود است (روی سرور make plugins-update را اجرا کنید).",
+  "sa_adult_on": "🔞 بزرگسالان: روشن",
+  "sa_adult_off": "🔞 بزرگسالان: خاموش",
+  "sa_check": "🔄 بررسی دوباره",
+  "sa_check_started": "همهٔ سایت‌ها در حال بررسی هستند. چند دقیقه طول می‌کشد.",
+  "alert_title": "🔌 <b>تغییر در سایت‌های جستجو</b>",
+  "alert_failing": "⚠️ {site} از کار افتاد ({error})",
+  "alert_recovered": "✅ {site} دوباره کار می‌کند",
+  "alert_update": "🆕 نسخهٔ جدید برای {site} موجود است. روی سرور با این دستور بررسی کنید: make plugins-update"
 }

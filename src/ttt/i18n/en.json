@@ -137,5 +137,14 @@
   "history_tab_downloads": "📥 Downloads",
   "history_tab_searches": "🔎 Searches",
   "history_searches_title": "🕘 <b>Your searches</b> · page {page}/{pages}\nTap one to search again.",
-  "history_searches_empty": "🕘 You haven't searched for anything yet."
+  "history_searches_empty": "🕘 You haven't searched for anything yet.",
+  "sa_title": "🔌 <b>Search sites</b> · page {page}/{pages}\n✅ working: {healthy} · ⚠️ failing: {failing} · ⛔ off: {off} · ❔ not checked yet: {unknown}\nTap a site to turn it off or on. 🆕 means an update is available (run make plugins-update on the server).",
+  "sa_adult_on": "🔞 Adult: on",
+  "sa_adult_off": "🔞 Adult: off",
+  "sa_check": "🔄 Re-check now",
+  "sa_check_started": "Checking every site now. This takes a few minutes.",
+  "alert_title": "🔌 <b>Search sites changed</b>",
+  "alert_failing": "⚠️ {site} stopped working ({error})",
+  "alert_recovered": "✅ {site} works again",
+  "alert_update": "🆕 Update available for {site}. Review it on the server with: make plugins-update"
 }
