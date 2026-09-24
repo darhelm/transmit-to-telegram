@@ -15,6 +15,8 @@ from .bot import Bot
 from .cleanup import Cleaner
 from .config import ConfigError, load_config
 from .db import AUTHORIZED, Database
+from .history import History
+from .history_menu import HistoryMenu
 from .jobs import JobManager
 from .storage import Storage
 from .torrent.engine import Engine
@@ -39,14 +41,17 @@ async def main() -> None:
     engine = Engine(cfg.torrent_port)
     storage = Storage(db, cfg.downloads_dir, cfg.safety_margin)
     cleaner = Cleaner(db, client, cfg.downloads_dir)
-    jobs = JobManager(cfg, db, client, engine, storage, cleaner)
-    Bot(cfg, db, client, jobs, storage).register()
+    history = History(db, cfg.history_downloads, cfg.history_days)
+    jobs = JobManager(cfg, db, client, engine, storage, cleaner, history=history)
+    history_menu = HistoryMenu(db, client, jobs, cfg.max_torrent_file_bytes)
+    Bot(cfg, db, client, jobs, storage, history_menu).register()
 
     await jobs.recover()
     background = [
         asyncio.create_task(cleaner.run(), name="cleanup"),
         asyncio.create_task(jobs.run_queue_ticker(), name="queue"),
         asyncio.create_task(jobs.run_orphan_sweeper(), name="sweeper"),
+        asyncio.create_task(history.run_purger(), name="history-purge"),
     ]
 
     stop = asyncio.Event()

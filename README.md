@@ -57,6 +57,8 @@ Then open your bot in Telegram, send `/start`, and choose a language.
 
 Each user can run one download at a time. Downloads from different users run in parallel as long as they fit in the storage. If there isn't room right now, you're put in the queue and shown an estimated start time. That message stays until your file is sent.
 
+**🕘 History** lists your own past downloads (newest first) with how each ended — sent, failed, cancelled or too large. Tap one and **🔁 Download again** to retry it; it goes through the normal check and confirmation. Only you can see your history. The bot keeps your last 50 downloads for up to 30 days (`HISTORY_DOWNLOADS`, `HISTORY_DAYS`), and **🗑 Clear history** deletes it. Banning or removing a user deletes theirs.
+
 **Admin** (the `ADMIN_ID` account) also gets:
 
 - **👥 Users**: everyone who has been added, shown by ID and @username. Tap someone to **Authorize**, **Ban**, **Unban** or **Remove** them. **Add by ID** and **Ban by ID** accept a numeric ID, a message forwarded from that person, or a shared contact.
@@ -89,6 +91,7 @@ All settings are in `.env`. `.env.example` documents each one. The ones you're m
 | `MAX_ACTIVE_DOWNLOADS` | 3 | Downloads (one per user) that may run at the same time |
 | `CLEANUP_DELAY_SEC` | 60 | How long files and messages stay before being deleted |
 | `CANCELLED_KEEP_SEC` | 300 | How long a cancelled download's files stay, so it can be continued |
+| `HISTORY_DOWNLOADS` / `HISTORY_DAYS` | 50 / 30 | Download history kept per user, and for how long |
 | `STALL_TIMEOUT_MIN` | 15 | A download with no progress this long counts as broken |
 | `BLOCKED_EXTENSIONS` | exe, msi, bat, … | Torrents containing these file types are rejected |
 | `PUBLISH_PORT` | 0 | `1` opens `TORRENT_PORT` on the host for faster downloads |

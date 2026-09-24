@@ -11,6 +11,7 @@ from telethon import Button, TelegramClient, events, types
 from . import fmt
 from .config import GIB, Config
 from .db import AUTHORIZED, BANNED, Database, User
+from .history_menu import HistoryMenu
 from .i18n import LANGS, t, variants
 from .jobs import JobManager
 from .storage import Storage
@@ -38,12 +39,13 @@ class Target:
 
 class Bot:
     def __init__(self, cfg: Config, db: Database, client: TelegramClient,
-                 jobs: JobManager, storage: Storage):
+                 jobs: JobManager, storage: Storage, history_menu: HistoryMenu):
         self.cfg = cfg
         self.db = db
         self.client = client
         self.jobs = jobs
         self.storage = storage
+        self.history_menu = history_menu
         self._admin_input: str | None = None  # "allow" | "ban" | "limit"
 
     def register(self) -> None:
@@ -72,6 +74,7 @@ class Bot:
 
     def _main_keyboard(self, lang: str | None, admin: bool):
         rows = [[Button.text(t(lang, "btn_send"), resize=True, persistent=True),
+                 Button.text(t(lang, "btn_history")),
                  Button.text(t(lang, "btn_lang"))]]
         if admin:
             rows.append([Button.text(t(lang, "btn_users")), Button.text(t(lang, "btn_storage"))])
@@ -121,6 +124,9 @@ class Bot:
                 return
             if command == "/cancel":
                 await self._cancel(event, user)
+                return
+            if command == "/history" or text in variants("btn_history"):
+                await self.history_menu.open(event.chat_id, user)
                 return
             if admin and await self._admin_message(event, user, text, command):
                 return
@@ -318,6 +324,7 @@ class Bot:
                     log.info("could not notify %s about access", target.id)
         elif action == "ban":
             await self.db.set_status(target.id, BANNED, target.username, target.first_name)
+            await self.db.clear_history(target.id)
             self.jobs.cancel_user(target.id)
             await self._send(chat_id, t(lang, "user_banned", id=target.id))
         elif action == "remove":
@@ -438,6 +445,8 @@ class Bot:
                 elif action == "x":
                     self.jobs.cancel(int(job_id), user.id)
                 await event.answer()
+            elif data.startswith("h:"):
+                await self.history_menu.on_callback(event, user)
             elif data.startswith("adm:") and self.is_admin(user.id):
                 await self._admin_callback(event, lang, data[4:])
             else:
