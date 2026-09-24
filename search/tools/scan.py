@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from dataclasses import dataclass, field
 
 BLOCKED_CALLS = {"eval", "exec", "compile", "__import__"}
@@ -55,8 +56,31 @@ def _category_keys(node: ast.ClassDef) -> list[str]:
     return []
 
 
-def scan_source(source: str) -> ScanReport:
+# PEP 263 coding cookie, only valid on the first two lines
+_COOKIE = re.compile(rb"^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)")
+
+
+def _encoding_problem(body: bytes) -> str | None:
+    """Python honours a coding cookie at import time, so a file declaring e.g. UTF-7 would
+    run different code than a UTF-8 reader (and this scan) sees. Only UTF-8 is allowed."""
+    for line in body.splitlines()[:2]:
+        match = _COOKIE.match(line)
+        if match and match.group(1).decode().lower().replace("_", "-") not in ("utf-8", "utf8"):
+            return f"declares a non-UTF-8 source encoding ({match.group(1).decode()})"
+    try:
+        body.decode("utf-8")
+    except UnicodeDecodeError:
+        return "is not valid UTF-8"
+    return None
+
+
+def scan_source(source: str | bytes) -> ScanReport:
     report = ScanReport()
+    if isinstance(source, bytes):
+        problem = _encoding_problem(source)
+        if problem:
+            report.hard.append(problem)
+            return report
     try:
         tree = ast.parse(source)
     except SyntaxError as exc:

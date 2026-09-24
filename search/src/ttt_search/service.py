@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .manifest import Plugin
 from .results import merge, parse_line
-from .sandbox import run_plugin
+from .sandbox import RESOLVE_MAX_OUTPUT, run_plugin
 
 log = logging.getLogger(__name__)
 
@@ -30,6 +30,7 @@ class QueryError(Exception):
 
 def clean_query(text: str) -> str:
     """Strip control characters, collapse to single spaces, cap length; reject empty."""
+    text = text.encode("utf-8", "ignore").decode("utf-8")  # drop lone surrogates
     cleaned = " ".join(_CONTROL.sub(" ", text).split())[:MAX_QUERY].strip()
     if not cleaned:
         raise QueryError("empty query")
@@ -59,6 +60,7 @@ class SearchService:
         self.fetch = fetch
         self.health = {p.id: Health() for p in plugins}
         self.update_available = {p.id: False for p in plugins}
+        self._health_task: asyncio.Task | None = None
         self._slots = asyncio.Semaphore(concurrency)
         # health checks get their own small pool so they never delay a user's search
         self._health_slots = asyncio.Semaphore(health_concurrency)
@@ -101,22 +103,28 @@ class SearchService:
     async def search(self, category: str, query: str, disabled: set[str], adult: bool) -> dict:
         quoted = urllib.parse.quote(clean_query(query))
         plugins = self.select(category, disabled, adult)
-        tasks = [asyncio.create_task(self._search_one(p, category, quoted)) for p in plugins]
+        tasks = {asyncio.create_task(self._search_one(p, category, quoted)): p for p in plugins}
         groups, failed = [], 0
         if tasks:
             done, pending = await asyncio.wait(tasks, timeout=self.deadline)
             for task in pending:
                 task.cancel()
+                log.info("plugin %s: skipped, search deadline reached", tasks[task].id)
             failed += len(pending)
             for task in done:
+                plugin = tasks[task]
                 try:
-                    results, ok, _ = task.result()
+                    results, ok, run = task.result()
                 except Exception:
-                    log.exception("plugin search crashed")
+                    log.exception("plugin %s crashed", plugin.id)
                     failed += 1
                     continue
                 groups.append(results)
-                failed += 0 if ok else 1
+                if not ok:
+                    failed += 1
+                    reason = "timed out" if run.timed_out else (
+                        run.stderr.strip().splitlines() or [f"exit {run.returncode}"])[-1]
+                    log.info("plugin %s failed: %s", plugin.id, reason[:200])
         merged = merge(groups, self.max_results)
         return {"results": [r.to_dict() for r in merged], "searched": len(plugins),
                 "failed": failed}
@@ -125,7 +133,8 @@ class SearchService:
         plugin = self.plugins.get(plugin_id)
         if plugin is None or not plugin.download_torrent:
             raise KeyError(plugin_id)
-        run = await self._run(plugin, ["resolve", plugin.id, link])
+        run = await self._run(plugin, ["resolve", plugin.id, link],
+                              max_output=RESOLVE_MAX_OUTPUT)
         for line in reversed(run.lines):
             try:
                 data = json.loads(line)
@@ -157,6 +166,13 @@ class SearchService:
         await asyncio.gather(*(self._check_one(p) for p in self.plugins.values()))
         healthy = sum(1 for h in self.health.values() if h.status == "healthy")
         log.info("health check: %s/%s plugins healthy", healthy, len(self.health))
+
+    def start_healthcheck(self) -> bool:
+        """Start a background health check unless one is already running."""
+        if self._health_task is not None and not self._health_task.done():
+            return False
+        self._health_task = asyncio.create_task(self.healthcheck())
+        return True
 
     async def check_updates(self) -> None:
         if self.fetch is None:

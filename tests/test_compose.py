@@ -30,3 +30,7 @@ def test_networks():
     assert set(COMPOSE["services"]["search"]["networks"]) == {"search-internal", "search-egress"}
     assert "search-internal" in COMPOSE["services"]["bot"]["networks"]
     assert "search-egress" not in COMPOSE["services"]["bot"]["networks"]
+
+
+def test_search_has_an_init_process_to_reap_killed_plugins():
+    assert COMPOSE["services"]["search"].get("init") is True

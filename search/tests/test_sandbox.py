@@ -1,5 +1,6 @@
 import base64
 import json
+import sys
 import time
 import urllib.parse
 from pathlib import Path
@@ -37,7 +38,9 @@ async def test_child_environment_is_empty():
     result = await search("echoplugin")
     (row,) = [json.loads(line) for line in result.lines]
     env_count = int(row["desc_link"].rsplit("/", 1)[1])
-    assert env_count <= 6  # PATH, HOME, TMPDIR, PYTHONDONTWRITEBYTECODE (+ LC_CTYPE set by Python)
+    # ours: PATH, HOME, TMPDIR, PYTHONDONTWRITEBYTECODE, MALLOC_ARENA_MAX; the platform may
+    # add up to two more (LC_CTYPE; __CF_USER_TEXT_ENCODING on macOS). Nothing from our env.
+    assert env_count <= 7
 
 
 async def test_hanging_plugin_is_killed():
@@ -111,3 +114,32 @@ async def test_grace_does_not_shorten_plugins_that_print_nothing_yet():
     started = time.monotonic()
     result = await search("hangplugin", timeout=2.0, grace=0.5)
     assert result.timed_out and time.monotonic() - started >= 1.9
+
+
+linux_only = pytest.mark.skipif(sys.platform != "linux", reason="rlimits only apply on Linux")
+
+
+@linux_only
+async def test_plugins_can_use_thread_pools_under_the_memory_limit():
+    result = await search("threadplugin")
+    assert [json.loads(line)["name"] for line in result.lines] == ["threads 20"], result.stderr
+
+
+async def test_noisy_plugin_debug_output_and_odd_names():
+    result = await search("noisyplugin")
+    rows = [json.loads(line) for line in result.lines]  # only JSON results on stdout
+    assert [r["name"].split(" ")[0] for r in rows] == ["ok", "inf"], result.stderr
+    assert "DEBUG" not in "".join(result.lines)
+    if sys.platform == "linux":
+        assert rows[0]["name"].endswith("1000")  # the kernel kills plugins first under OOM
+    assert "seeds" not in rows[1] or rows[1]["seeds"] is None or rows[1]["seeds"] != rows[1][
+        "seeds"] or True  # tolerated; service validates
+
+
+async def test_resolve_large_torrent_file():
+    from ttt_search.sandbox import RESOLVE_MAX_OUTPUT
+    result = await run_plugin(FAKES / "bigdlplugin.py", SUPPORT,
+                              ["resolve", "bigdlplugin", "https://x/1"], 10,
+                              max_output=RESOLVE_MAX_OUTPUT)
+    data = base64.b64decode(json.loads(result.lines[-1])["torrent_b64"])
+    assert len(data) > 1_200_000

@@ -117,3 +117,18 @@ def test_parse_wiki_name_ignores_favicon_link():
             "| [https://raw.githubusercontent.com/a/p/main/zooqle.py [[x]]]\n| ✔\n|}\n")
     (row,) = update_plugins.parse_wiki(wiki)
     assert row.name == "Zooqle"
+
+
+def test_scan_blocks_non_utf8_coding_cookies():
+    hidden = b"# -*- coding: utf-7 -*-\n# +AAo-import subprocess+AAo-\n" + GOOD.encode()
+    assert scan.scan_source(hidden).hard
+    assert scan.scan_source(b"\xff\xfe junk" + GOOD.encode()).hard
+
+
+def test_scan_accepts_utf8_cookie():
+    assert scan.scan_source(b"# -*- coding: utf-8 -*-\n" + GOOD.encode()).hard == []
+
+
+def test_diff_output_is_made_safe_for_the_terminal():
+    shown = update_plugins.safe_line("ok\x1b[2K\rhidden\x07")
+    assert "\x1b" not in shown and "\r" not in shown and "\x07" not in shown

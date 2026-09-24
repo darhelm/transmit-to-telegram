@@ -28,6 +28,8 @@ def _load(module_name: str):
 
 
 def _search(module_name: str, category: str, query: str) -> None:
+    # novaprinter writes results straight to fd 1; anything a plugin print()s goes to stderr
+    sys.stdout = sys.stderr
     engine = _load(module_name)
     categories = getattr(engine, "supported_categories", None)
     if categories is None:

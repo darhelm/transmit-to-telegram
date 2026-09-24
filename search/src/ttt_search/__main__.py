@@ -24,12 +24,20 @@ def _num(name: str, default: float) -> float:
         return default
 
 
+MAX_PLUGIN_BYTES = 5 * 1024 * 1024
+
+
 async def _fetch(url: str) -> bytes | None:
     timeout = aiohttp.ClientTimeout(total=20)
     async with aiohttp.ClientSession(timeout=timeout) as session, session.get(url) as resp:
         if resp.status != 200:
             return None
-        return await resp.content.read(5 * 1024 * 1024)
+        body = bytearray()
+        async for chunk in resp.content.iter_chunked(65536):
+            body += chunk
+            if len(body) > MAX_PLUGIN_BYTES:
+                return None
+        return bytes(body)
 
 
 async def _periodic(service: SearchService, hours: float) -> None:

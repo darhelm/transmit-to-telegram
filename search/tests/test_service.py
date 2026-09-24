@@ -209,3 +209,47 @@ async def test_service_passes_the_result_grace_period():
 
     await service(Capture(), grace=5.0).search("anime", "x", set(), adult=False)
     assert seen == {"nyaa": 5.0}
+
+
+def test_clean_query_drops_unencodable_characters():
+    assert clean_query("a\ud800b") == "ab"
+
+
+async def test_resolve_gets_room_for_a_5_mb_torrent():
+    seen = {}
+
+    class Capture(FakeRunner):
+        async def __call__(self, plugin_file, support_dir, args, timeout,
+                           max_output=1 << 20, max_lines=None, grace=None):
+            seen["max_output"] = max_output
+            return RunResult([json.dumps({"magnet": "magnet:?xt=urn:btih:" + "e" * 40})], "", 0,
+                             False, False)
+
+    await service(Capture()).resolve("dl", "https://dl.example/1")
+    assert seen["max_output"] >= 5 * 1024 * 1024 * 4 // 3
+
+
+async def test_failed_plugins_are_logged(caplog):
+    import logging
+    caplog.set_level(logging.INFO, logger="ttt_search.service")
+    await service(FakeRunner(fail={"nyaa"}, timeout={"tpb"})).search("all", "x", set(), False)
+    text = caplog.text
+    assert "nyaa" in text and "tpb" in text
+
+
+async def test_healthcheck_is_not_started_twice():
+    import asyncio
+    gate = asyncio.Event()
+
+    class Slow(FakeRunner):
+        async def __call__(self, *a, **kw):
+            await gate.wait()
+            return await super().__call__(*a[:4])
+
+    s = service(Slow())
+    assert s.start_healthcheck() is True
+    await asyncio.sleep(0)
+    assert s.start_healthcheck() is False
+    gate.set()
+    await asyncio.sleep(0.05)
+    assert s.start_healthcheck() is True

@@ -59,3 +59,18 @@ def test_merge_dedupes_sorts_and_caps():
     merged = merge([[a, c], [b, d]], limit=10)
     assert [(r.plugin, r.seeds) for r in merged] == [("b", 50), ("c", 9)]
     assert merge([[a, c], [b, d]], limit=1) == [merged[0]]
+
+
+@pytest.mark.parametrize("raw", [
+    '{"link": "magnet:?x", "name": "a", "seeds": Infinity}',
+    '{"link": "magnet:?x", "name": "a", "size": NaN}',
+    '{"link": "magnet:?x", "name": "a", "size": "' + "9" * 400 + ' GB"}',
+    '{"link": "magnet:?x", "name": "a", "pub_date": 1e30}',
+    '{"link": "magnet:?x", "name": "a", "leech": -Infinity}',
+])
+def test_non_finite_and_huge_numbers_never_crash(raw):
+    r = parse_line(raw, "p")
+    assert r is not None
+    assert 0 <= r.seeds <= 10_000_000 and r.leech >= 0
+    assert r.size == -1 or 0 <= r.size <= 2 ** 50
+    assert r.pub_date == -1 or 0 < r.pub_date < 2 ** 32

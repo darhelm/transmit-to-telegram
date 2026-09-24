@@ -4,6 +4,7 @@
 # Copyright qBittorrent project), kept for plugins that import it.
 
 import json
+import math
 import re
 from typing import NotRequired, TypedDict
 
@@ -35,9 +36,11 @@ def prettyPrinter(dictionary):
     out = {}
     for key in ("link", "name", "size", "seeds", "leech", "engine_url", "desc_link", "pub_date"):
         value = dictionary.get(key)
+        if isinstance(value, float) and not math.isfinite(value):
+            continue  # NaN/inf aren't valid JSON
         if isinstance(value, (str, int, float)) and not isinstance(value, bool):
             out[key] = value
     if "size" in out:
         out["size"] = anySizeToBytes(out["size"])
     with open(1, "w", encoding="utf-8", closefd=False) as stdout:
-        print(json.dumps(out, ensure_ascii=False), file=stdout, flush=True)
+        print(json.dumps(out, ensure_ascii=False, allow_nan=False), file=stdout, flush=True)

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
+import re
 
 from aiohttp import web
 
@@ -13,6 +13,17 @@ from .service import CATEGORIES, QueryError, SearchService
 log = logging.getLogger(__name__)
 MAX_BODY = 64 * 1024
 MAX_LINK = 4096
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _usable_link(link) -> bool:
+    if not isinstance(link, str) or len(link) > MAX_LINK or _CONTROL.search(link):
+        return False
+    try:
+        link.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return link.startswith(("magnet:?", "http://", "https://"))
 
 
 def _bad(message: str, status: int = 400) -> web.Response:
@@ -29,7 +40,6 @@ async def _json(request: web.Request):
 
 def make_app(service: SearchService) -> web.Application:
     app = web.Application(client_max_size=MAX_BODY)
-    background: set[asyncio.Task] = set()
 
     async def health(_request):
         return web.json_response({"ok": True, "plugins": len(service.plugins)})
@@ -61,8 +71,7 @@ def make_app(service: SearchService) -> web.Application:
         if not isinstance(body, dict):
             return _bad("body must be a JSON object")
         plugin, link = body.get("plugin"), body.get("link")
-        if not isinstance(plugin, str) or not isinstance(link, str) or len(link) > MAX_LINK \
-                or not link.startswith(("magnet:?", "http://", "https://")):
+        if not isinstance(plugin, str) or not _usable_link(link):
             return _bad("plugin and an http(s)/magnet link are required")
         try:
             return web.json_response(await service.resolve(plugin, link))
@@ -70,10 +79,7 @@ def make_app(service: SearchService) -> web.Application:
             return _bad("unknown plugin or it can't resolve links", 404)
 
     async def healthcheck(_request):
-        task = asyncio.create_task(service.healthcheck())
-        background.add(task)
-        task.add_done_callback(background.discard)
-        return web.json_response({"started": True}, status=202)
+        return web.json_response({"started": service.start_healthcheck()}, status=202)
 
     app.router.add_get("/health", health)
     app.router.add_get("/plugins", plugins)

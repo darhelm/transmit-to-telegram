@@ -1,4 +1,4 @@
-import sys
+import os
 
 
 class bombplugin:
@@ -6,6 +6,6 @@ class bombplugin:
     name = "Bomb"
 
     def search(self, what, cat="all"):
-        chunk = "x" * 65536 + "\n"
-        while True:
-            sys.stdout.write(chunk)
+        chunk = b"x" * 65536 + b"\n"
+        while True:  # writes to fd 1 directly, bypassing the print() redirect
+            os.write(1, chunk)

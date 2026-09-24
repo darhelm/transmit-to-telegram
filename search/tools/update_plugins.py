@@ -99,6 +99,15 @@ def pick_per_site(rows: list[WikiRow], hosts: dict[str, str]) -> list[WikiRow]:
     return list(best.values())
 
 
+_UNSAFE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def safe_line(text: str) -> str:
+    """Show control characters (escape sequences, \\r, ...) instead of letting them
+    rewrite the terminal and hide lines of a diff."""
+    return _UNSAFE.sub(lambda m: f"\\x{ord(m.group()):02x}", text)
+
+
 def _host(url: str) -> str:
     return (urlsplit(url).hostname or "").removeprefix("www.")
 
@@ -123,7 +132,7 @@ def init() -> int:
         except Exception as exc:  # noqa: BLE001
             print(f"SKIP {row.name}: download failed ({exc})")
             continue
-        report = scan.scan_source(body.decode("utf-8", errors="replace"))
+        report = scan.scan_source(body)
         if report.hard:
             print(f"SKIP {row.name}: " + "; ".join(report.hard))
             continue
@@ -164,11 +173,11 @@ def update() -> int:
         digest = hashlib.sha256(body).hexdigest()
         if digest == entry["sha256"]:
             continue
-        report = scan.scan_source(body.decode("utf-8", errors="replace"))
-        old = (PLUGINS / entry["file"]).read_text(errors="replace").splitlines()
-        new = body.decode("utf-8", errors="replace").splitlines()
-        print("\n".join(difflib.unified_diff(old, new, entry["file"], entry["file"] + " (new)",
-                                             lineterm="")))
+        report = scan.scan_source(body)
+        old = (PLUGINS / entry["file"]).read_text(errors="replace").split("\n")
+        new = body.decode("utf-8", errors="replace").split("\n")
+        print("\n".join(safe_line(line) for line in difflib.unified_diff(
+            old, new, entry["file"], entry["file"] + " (new)", lineterm="")))
         if report.hard:
             print(f"BLOCKED {entry['id']}: " + "; ".join(report.hard))
             continue

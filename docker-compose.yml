@@ -35,6 +35,7 @@ services:
       target: runtime
     image: transmit-to-telegram-search:latest
     container_name: transmit-to-telegram-search
+    init: true  # reaps killed plugins' orphaned children
     # No env_file, no volumes, no ports: this container never sees the bot's secrets or data.
     environment:
       SEARCH_PLUGIN_TIMEOUT_SEC: ${SEARCH_PLUGIN_TIMEOUT_SEC:-15}

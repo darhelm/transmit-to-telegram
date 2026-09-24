@@ -49,6 +49,7 @@ async def test_search(client):
     {"category": "anime", "query": "   ", "disabled": [], "adult": True},
     {"category": "anime", "query": "x", "disabled": "nyaa", "adult": True},
     {"category": "anime", "query": "x", "disabled": [], "adult": "yes"},
+    {"category": "anime", "query": "\ud800", "disabled": [], "adult": True},
     [1, 2], "string",
 ])
 async def test_bad_search_requests_are_400(client, payload):
@@ -73,3 +74,31 @@ async def test_resolve(client):
 async def test_healthcheck_starts_in_background(client):
     resp = await client.post("/healthcheck")
     assert resp.status == 202
+
+
+@pytest.mark.parametrize("link", ["https://x/\u0000", "https://x/\ud800", "magnet:?x\n"])
+async def test_resolve_rejects_control_and_unencodable_links(client, link):
+    resp = await client.post("/resolve", data=json.dumps({"plugin": "nyaa", "link": link}),
+                             headers={"content-type": "application/json"})
+    assert resp.status == 400
+
+
+async def test_fetch_reads_the_whole_body():
+    from aiohttp import web
+    from aiohttp.test_utils import TestServer
+
+    from ttt_search.__main__ import _fetch
+
+    body = bytes(range(256)) * 1200  # ~300 KB, sent in many chunks
+
+    async def handler(request):
+        resp = web.StreamResponse()
+        await resp.prepare(request)
+        for i in range(0, len(body), 4096):
+            await resp.write(body[i:i + 4096])
+        return resp
+
+    app = web.Application()
+    app.router.add_get("/p.py", handler)
+    async with TestServer(app) as server:
+        assert await _fetch(str(server.make_url("/p.py"))) == body

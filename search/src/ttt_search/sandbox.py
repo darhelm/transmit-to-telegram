@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MIB = 1024 * 1024
+MAX_TORRENT = 5 * MIB
+RESOLVE_MAX_OUTPUT = MAX_TORRENT * 4 // 3 + 4096  # base64 of a 5 MB .torrent
 SUPPORT_FILES = ("novaprinter.py", "helpers.py", "helpers_upstream.py")
 
 
@@ -35,6 +37,11 @@ LIMITS = (
 
 
 def _limits() -> None:  # runs in the child between fork and exec
+    try:  # under memory pressure the kernel kills a plugin, never the service
+        with open("/proc/self/oom_score_adj", "w") as fh:
+            fh.write("1000")
+    except OSError:
+        pass
     for kind, value in LIMITS:
         try:
             resource.setrlimit(kind, (value, value))
@@ -47,6 +54,13 @@ def _limits() -> None:  # runs in the child between fork and exec
 def _kill_group(proc: asyncio.subprocess.Process) -> None:
     with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(proc.pid, signal.SIGKILL)
+
+
+async def _drain(stream: asyncio.StreamReader, buffer: bytearray, limit: int) -> None:
+    """Keep up to limit bytes and discard the rest, so a noisy writer never blocks."""
+    while chunk := await stream.read(65536):
+        if len(buffer) < limit:
+            buffer += chunk[: limit - len(buffer)]
 
 
 async def _pump(stream: asyncio.StreamReader, buffer: bytearray, limit: int,
@@ -86,8 +100,12 @@ async def run_plugin(plugin_file: Path, support_dir: Path, args: list[str], time
         for name in SUPPORT_FILES:
             if (support_dir / name).is_file():
                 shutil.copy2(support_dir / name, workdir / name)
+        (workdir / ".local" / "share").mkdir(parents=True)  # some plugins keep data here
         env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(workdir),
-               "TMPDIR": str(workdir), "PYTHONDONTWRITEBYTECODE": "1"}
+               "TMPDIR": str(workdir), "PYTHONDONTWRITEBYTECODE": "1",
+               # glibc gives each thread a 64 MiB arena; without this a plugin could start
+               # only ~9 threads under the address-space limit
+               "MALLOC_ARENA_MAX": "1"}
         proc = await asyncio.create_subprocess_exec(
             sys.executable, "-I", "-m", "ttt_search.runner", *args,
             cwd=workdir, env=env, stdin=asyncio.subprocess.DEVNULL,
@@ -108,7 +126,7 @@ async def run_plugin(plugin_file: Path, support_dir: Path, args: list[str], time
                 truncated, _ = await asyncio.gather(
                     _pump(proc.stdout, stdout, max_output, lambda: _kill_group(proc), max_lines,
                           shorten),
-                    _pump(proc.stderr, stderr, 64 * 1024))
+                    _drain(proc.stderr, stderr, 64 * 1024))
                 await proc.wait()
         except TimeoutError:
             timed_out = True
@@ -118,7 +136,8 @@ async def run_plugin(plugin_file: Path, support_dir: Path, args: list[str], time
                 await asyncio.wait_for(proc.wait(), 5)
         text = bytes(stdout).decode("utf-8", errors="replace")
         return RunResult(
-            lines=[line for line in text.splitlines() if line.strip()],
+            # "\n" only: names may contain U+2028 etc., which splitlines() would split on
+            lines=[line for line in text.split("\n") if line.strip()],
             stderr=bytes(stderr).decode("utf-8", errors="replace")[-4000:],
             returncode=proc.returncode,
             timed_out=timed_out,
