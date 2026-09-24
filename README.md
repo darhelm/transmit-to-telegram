@@ -30,6 +30,8 @@ make up         # builds the image and starts the bot
 make logs       # check it logged in
 ```
 
+The bot never runs as root. If you run `make env` as root (e.g. on a fresh server), the container user is set to `10001` instead, and `make up` hands `./data` to that user. `make up` refuses to start if `PUID` or `PGID` in `.env` is `0`.
+
 Then open your bot in Telegram, send `/start`, and choose a language.
 
 ## Commands
@@ -100,7 +102,7 @@ All settings are in `.env`. `.env.example` documents each one. The ones you're m
 
 ## Security
 
-- The container runs as your user (never root). Its filesystem is read-only, it has all Linux capabilities dropped, and `no-new-privileges` is set. It also has process, memory and CPU limits.
+- The container runs as your user, or `10001` when set up as root. Never as root. Its filesystem is read-only, it has all Linux capabilities dropped, and `no-new-privileges` is set. It also has process, memory and CPU limits.
 - It can only write to `./data`, which holds the SQLite database, the Telegram session and downloads in progress. Nothing else on the host is mounted. There's no Docker socket, no privileged mode and no host networking.
 - By default no ports are opened. UPnP, NAT-PMP and local peer discovery are off, so the bot doesn't touch your router or LAN. Nothing is seeded after a download finishes.
 - Links to `.torrent` files are only fetched from public addresses. Private, loopback and link-local addresses (including cloud metadata endpoints) are refused, including after redirects. Files are capped at 5 MB and must be real torrents.

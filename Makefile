@@ -8,33 +8,50 @@ ifneq ($(filter 1 true yes,$(PUBLISH_PORT)),)
 COMPOSE_FILES += -f docker-compose.ports.yml
 endif
 COMPOSE := docker compose $(COMPOSE_FILES)
+# Same defaults as docker-compose.yml, for an .env without PUID/PGID.
+RUN_UID := $(or $(PUID),10001)
+RUN_GID := $(or $(PGID),10001)
 
 .DEFAULT_GOAL := help
-.PHONY: help env build up down restart logs ps test lint clean purge check-env
+.PHONY: help env build up down restart logs ps test lint clean purge check-env data-dir
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-9s %s\n", $$1, $$2}'
 
+# The container runs as your user, but never as root: as root, 10001 is used instead.
 env: ## Create .env from .env.example (never overwrites an existing one)
 	@if [ -f .env ]; then echo ".env already exists; not touching it."; else \
-		sed -e "s/^PUID=.*/PUID=$$(id -u)/" -e "s/^PGID=.*/PGID=$$(id -g)/" .env.example > .env && \
+		uid=$$(id -u); gid=$$(id -g); \
+		if [ "$$uid" = 0 ]; then uid=10001; gid=10001; fi; \
+		sed -e "s/^PUID=.*/PUID=$$uid/" -e "s/^PGID=.*/PGID=$$gid/" .env.example > .env && \
 		chmod 600 .env && \
-		echo "Created .env. Fill in BOT_TOKEN, ADMIN_ID, API_ID and API_HASH, then run: make up"; fi
+		echo "Created .env (container user $$uid:$$gid). Fill in BOT_TOKEN, ADMIN_ID, API_ID and API_HASH, then run: make up"; fi
 
 check-env:
 	@test -f .env || { echo "No .env yet. Run: make env"; exit 1; }
+	@if [ "$(RUN_UID)" = 0 ] || [ "$(RUN_GID)" = 0 ]; then \
+		echo "PUID/PGID in .env must not be 0: the bot must not run as root. Use e.g. 10001."; exit 1; fi
+
+# ./data must belong to the container's user, or the bot can't write to it.
+data-dir:
+	@mkdir -p data
+	@owner=$$(stat -c %u data 2>/dev/null || stat -f %u data); \
+	if [ "$$owner" != "$(RUN_UID)" ]; then \
+		if [ "$$(id -u)" = 0 ]; then chown -R $(RUN_UID):$(RUN_GID) data && \
+			echo "Gave ./data to $(RUN_UID):$(RUN_GID)"; \
+		else echo "./data is owned by user $$owner but the bot runs as $(RUN_UID)."; \
+			echo "Fix it with: sudo chown -R $(RUN_UID):$(RUN_GID) data"; exit 1; fi; fi
 
 build: check-env ## Build the image
 	$(COMPOSE) build
 
-up: check-env ## Build (if needed) and start the bot in the background
-	@mkdir -p data
+up: check-env data-dir ## Build (if needed) and start the bot in the background
 	$(COMPOSE) up -d --build
 
 down: ## Stop and remove the container (data is kept)
 	$(COMPOSE) down
 
-restart: check-env ## Restart the bot
+restart: check-env data-dir ## Restart the bot
 	$(COMPOSE) restart
 
 logs: ## Follow the bot's logs
