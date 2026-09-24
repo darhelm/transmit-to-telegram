@@ -45,6 +45,7 @@ class FakeClient:
         self.files: list[tuple[int, str]] = []
         self.deleted: list[int] = []
         self.fail_uploads = 0
+        self.buttons: dict[int, object] = {}
         self.parts: dict[int, dict[int, bytes]] = {}  # file_id -> part index -> bytes
 
     async def __call__(self, request):
@@ -59,6 +60,7 @@ class FakeClient:
 
     async def edit_message(self, chat_id, msg_id, text, **kwargs):
         self.texts[msg_id] = text
+        self.buttons[msg_id] = kwargs.get("buttons")
 
     async def delete_messages(self, chat_id, ids):
         self.deleted.extend(ids)
@@ -465,3 +467,17 @@ async def test_restart_marks_interrupted_history_entries_failed(env):
     assert await outcomes(env, 10) == ["running"]
     await env.jobs.recover()
     assert await outcomes(env, 10) == ["failed"]
+
+
+async def test_too_large_job_can_carry_extra_buttons(env):
+    env.disk["free"] = 5 * KB
+    source = parse_magnet(f"magnet:?xt=urn:btih:{HASH_A}")
+
+    async def get_source():
+        return source
+
+    marker = [["back-to-results"]]
+    await env.jobs.submit(10, 10, "en", 1, get_source, too_large_buttons=marker)
+    job = env.jobs.by_user[10]
+    await asyncio.wait_for(job.task, 5)
+    assert env.client.buttons[job.status_msg] == marker

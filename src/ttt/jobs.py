@@ -131,6 +131,7 @@ class Job:
     resume: Kept | None = None  # a cancelled download of the same torrent to continue
     has_files: bool = False  # its download folder exists and is tracked for cleanup
     history_id: int | None = None  # this job's download-history entry
+    too_large_buttons: list | None = None  # extra buttons for the too-large message
 
     @property
     def grp(self) -> str:
@@ -239,7 +240,8 @@ class JobManager:
         return user_id in self.by_user
 
     async def submit(self, user_id: int, chat_id: int, lang: str, msg_id: int,
-                     get_source: Callable[[], Awaitable[TorrentSource]]) -> None:
+                     get_source: Callable[[], Awaitable[TorrentSource]],
+                     too_large_buttons: list | None = None) -> None:
         if self.user_busy(user_id):
             reply = await self._send(chat_id, t(lang, "err_busy_user"), reply_to=msg_id)
             await self.ephemeral(chat_id, [msg_id, reply.id])
@@ -269,6 +271,7 @@ class JobManager:
                 job_id = await self.db.create_job(user_id, chat_id, source.info_hash,
                                                   JobState.CHECKING.value)
                 job = Job(job_id, user_id, chat_id, lang, source, status.id)
+                job.too_large_buttons = too_large_buttons
                 self.jobs[job.id] = job
                 self.by_user[user_id] = job
                 self.by_hash[source.info_hash] = job
@@ -724,7 +727,9 @@ class JobManager:
             key, kwargs = "cancelled_kept", {
                 "keep": fmt.duration(self.cfg.cancelled_keep, job.lang)}
         if key:
-            await self._edit(job.chat_id, job.status_msg, t(job.lang, key, **kwargs))
+            buttons = (job.too_large_buttons
+                       if key in ("err_too_large", "err_too_large_now") else None)
+            await self._edit(job.chat_id, job.status_msg, t(job.lang, key, **kwargs), buttons)
         try:
             await self.db.update_job(job.id, state=state.value, finished_at=int(time.time()))
         except Exception:
