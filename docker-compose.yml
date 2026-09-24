@@ -21,9 +21,47 @@ services:
     pids_limit: 128
     mem_limit: ${MEM_LIMIT:-1g}
     cpus: ${CPU_LIMIT:-1.0}
+    networks: [default, search-internal]
     restart: unless-stopped
     logging:
       driver: json-file
       options:
         max-size: 10m
         max-file: "3"
+
+  search:
+    build:
+      context: ./search
+      target: runtime
+    image: transmit-to-telegram-search:latest
+    container_name: transmit-to-telegram-search
+    # No env_file, no volumes, no ports: this container never sees the bot's secrets or data.
+    environment:
+      SEARCH_PLUGIN_TIMEOUT_SEC: ${SEARCH_PLUGIN_TIMEOUT_SEC:-15}
+      SEARCH_DEADLINE_SEC: ${SEARCH_DEADLINE_SEC:-20}
+      SEARCH_CONCURRENCY: ${SEARCH_CONCURRENCY:-10}
+      SEARCH_MAX_RESULTS: ${SEARCH_MAX_RESULTS:-100}
+      SEARCH_RESULT_GRACE_SEC: ${SEARCH_RESULT_GRACE_SEC:-5}
+      SEARCH_HEALTHCHECK_HOURS: ${SEARCH_HEALTHCHECK_HOURS:-24}
+    user: "10002:10002"
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: ${SEARCH_MEM_LIMIT:-640m}
+    cpus: ${SEARCH_CPU_LIMIT:-1.0}
+    networks: [search-internal, search-egress]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  search-internal:
+    internal: true  # bot <-> search only; no internet
+  search-egress: {}  # search -> sites on the internet

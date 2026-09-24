@@ -12,8 +12,10 @@ RUN pip install .
 
 # --- test: `make test` / `make lint` run this stage without network --------
 FROM build AS test
-RUN pip install "pytest>=8" "pytest-asyncio>=0.24" "ruff>=0.6"
+RUN pip install "pytest>=8" "pytest-asyncio>=0.24" "ruff>=0.6" "pyyaml>=6"
 COPY tests ./tests
+# tests/test_compose.py checks the search container's isolation
+COPY docker-compose.yml ./
 CMD ["sh", "-c", "ruff check src tests && pytest -q"]
 
 # --- runtime: only the virtualenv, run as an unprivileged user -------------

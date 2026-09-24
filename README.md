@@ -118,6 +118,14 @@ All settings are in `.env`. `.env.example` documents each one. The ones you're m
 - User-supplied text (torrent names, links, Telegram names) only ever reaches SQLite as bound parameters, never as part of the SQL. Tests check this with hostile inputs, and a guard test fails if a query is ever built from a value.
 - `.env` holds your bot token and API hash. `make env` makes it readable by you only. Don't commit it (it's in `.gitignore`).
 
+## Search plugins
+
+Search uses community qBittorrent search plugins, which are third-party Python code. They run in a separate `search` container that has none of the bot's secrets or data: no `.env`, no `./data`, no ports, a read-only filesystem, no capabilities, and a 640 MB memory cap. Each plugin call runs as its own short-lived process with a 15-second limit and its own memory, CPU and output limits, in a fresh temporary folder, with an empty environment.
+
+Only pinned copies in `search/plugins/` ever run. Each file's SHA-256 is recorded in `manifest.json`, and a file that doesn't match is refused. `make plugins-update` fetches each plugin's current version, runs a static safety scan, shows you the diff, and updates only what you accept. Nothing updates on its own. The service also runs a test search per plugin at startup and daily, and skips plugins that fail until they recover.
+
+To keep searches quick, a site is stopped once it has returned 100 results, or 5 seconds after its first results (`SEARCH_RESULT_GRACE_SEC`); whatever it found by then is kept. Sites that return nothing get the full 15 seconds. Up to 10 sites are searched at once (`SEARCH_CONCURRENCY`).
+
 ## Development
 
 The code is in `src/ttt/`:

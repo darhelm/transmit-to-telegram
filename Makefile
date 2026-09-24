@@ -13,7 +13,7 @@ RUN_UID := $(or $(PUID),10001)
 RUN_GID := $(or $(PGID),10001)
 
 .DEFAULT_GOAL := help
-.PHONY: help env build up down restart logs ps test lint clean purge check-env data-dir
+.PHONY: help env build up down restart logs ps test lint clean purge check-env data-dir plugins-update
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-9s %s\n", $$1, $$2}'
@@ -60,17 +60,25 @@ logs: ## Follow the bot's logs
 ps: ## Show container status
 	$(COMPOSE) ps
 
-test: ## Run lint and the test suite in a container (no network)
+test: ## Run lint and tests for the bot and the search service, in containers (no network)
 	docker build --target test -t $(IMAGE_TEST) .
 	docker run --rm --network none $(IMAGE_TEST)
+	docker build --target test -t $(IMAGE_TEST)-search search
+	docker run --rm --network none $(IMAGE_TEST)-search
 
-lint: ## Run the linter only
+lint: ## Run the linters only
 	docker build --target test -t $(IMAGE_TEST) .
 	docker run --rm --network none $(IMAGE_TEST) ruff check src tests
+	docker build --target test -t $(IMAGE_TEST)-search search
+	docker run --rm --network none $(IMAGE_TEST)-search ruff check src tests tools
+
+plugins-update: ## Check pinned search plugins for new versions; review diffs and accept each
+	python3 search/tools/update_plugins.py
 
 clean: ## Remove containers and images (keeps ./data)
 	-$(COMPOSE) down --rmi local --remove-orphans
 	-docker image rm -f $(IMAGE_TEST)
+	-docker image rm -f $(IMAGE_TEST)-search
 
 purge: ## Delete ./data: database, Telegram session and downloads (asks first)
 	@printf "This deletes ./data (users, settings, session, downloads). Type 'yes' to continue: "; \
