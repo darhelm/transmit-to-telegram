@@ -143,7 +143,8 @@ def init() -> int:
         entries.append(entry)
         notes = f" (notes: {'; '.join(report.notes)})" if report.notes else ""
         print(f"ADD  {row.name} -> {entry['file']}{notes}")
-    (PLUGINS / "helpers.py").write_bytes(fetch(HELPERS_URL))
+    # helpers.py (ours) re-exports this unmodified upstream copy with compatibility names
+    (PLUGINS / "helpers_upstream.py").write_bytes(fetch(HELPERS_URL))
     entries.sort(key=lambda e: e["id"])
     (PLUGINS / "manifest.json").write_text(json.dumps({"plugins": entries}, indent=2) + "\n")
     print(f"\nVendored {len(entries)} plugins into {PLUGINS}")

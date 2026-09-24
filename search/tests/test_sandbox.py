@@ -78,3 +78,36 @@ async def test_resolve_without_download_torrent_is_an_error():
     result = await run_plugin(FAKES / "goodplugin.py", SUPPORT,
                               ["resolve", "goodplugin", "https://x/1"], 10)
     assert "error" in json.loads(result.lines[-1])
+
+
+async def test_results_printed_before_a_timeout_are_kept():
+    result = await search("slowpageplugin", timeout=1.5)
+    assert result.timed_out
+    assert [json.loads(line)["name"] for line in result.lines] == ["page 1 hit"]
+
+
+async def test_old_and_new_plugin_imports_work():
+    result = await search("compatplugin")
+    assert result.returncode == 0, result.stderr
+    assert [json.loads(line)["name"] for line in result.lines] == ["ok"]
+
+
+async def test_plugin_is_stopped_once_it_printed_enough_results():
+    started = time.monotonic()
+    result = await search("pagerplugin", timeout=10.0, max_lines=100)
+    assert time.monotonic() - started < 3  # didn't run to the 10 s limit
+    assert not result.timed_out and result.truncated
+    assert len(result.lines) >= 100
+
+
+async def test_slow_pager_gets_a_grace_period_after_its_first_result():
+    started = time.monotonic()
+    result = await search("slowpageplugin", timeout=10.0, grace=1.0)
+    assert time.monotonic() - started < 4  # not the full 10 s
+    assert [json.loads(line)["name"] for line in result.lines] == ["page 1 hit"]
+
+
+async def test_grace_does_not_shorten_plugins_that_print_nothing_yet():
+    started = time.monotonic()
+    result = await search("hangplugin", timeout=2.0, grace=0.5)
+    assert result.timed_out and time.monotonic() - started >= 1.9

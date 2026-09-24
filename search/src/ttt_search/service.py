@@ -47,18 +47,21 @@ class Health:
 class SearchService:
     def __init__(self, plugins: list[Plugin], plugins_dir, *, timeout: float = 15.0,
                  deadline: float = 20.0, concurrency: int = 10, max_results: int = 100,
-                 runner=run_plugin,
+                 health_concurrency: int = 3, grace: float | None = 5.0, runner=run_plugin,
                  fetch: Callable[[str], Awaitable[bytes | None]] | None = None):
         self.plugins = {p.id: p for p in plugins}
         self.plugins_dir = Path(plugins_dir)
         self.timeout = timeout
         self.deadline = deadline
         self.max_results = max_results
+        self.grace = grace
         self.runner = runner
         self.fetch = fetch
         self.health = {p.id: Health() for p in plugins}
         self.update_available = {p.id: False for p in plugins}
         self._slots = asyncio.Semaphore(concurrency)
+        # health checks get their own small pool so they never delay a user's search
+        self._health_slots = asyncio.Semaphore(health_concurrency)
 
     # --- selection ---------------------------------------------------------
 
@@ -79,17 +82,20 @@ class SearchService:
 
     # --- running -----------------------------------------------------------
 
-    async def _run(self, plugin: Plugin, args: list[str]):
-        async with self._slots:
+    async def _run(self, plugin: Plugin, args: list[str], slots=None, **limits):
+        async with slots or self._slots:
             return await self.runner(self.plugins_dir / plugin.file, self.plugins_dir, args,
-                                     self.timeout)
+                                     self.timeout, **limits)
 
-    async def _search_one(self, plugin: Plugin, category: str, quoted: str):
+    async def _search_one(self, plugin: Plugin, category: str, quoted: str, slots=None):
         run = await self._run(plugin, ["search", plugin.id,
                                        "all" if category in ("all", "adult") else category,
-                                       quoted])
+                                       quoted], slots,
+                        # stop paging plugins once they've printed more than can be shown
+                        max_lines=self.max_results, grace=self.grace)
         results = [r for line in run.lines if (r := parse_line(line, plugin.id))]
-        ok = not run.timed_out and (run.returncode == 0 or bool(results))
+        # results printed before a timeout or crash still count (paging plugins run long)
+        ok = bool(results) or (not run.timed_out and run.returncode == 0)
         return results, ok, run
 
     async def search(self, category: str, query: str, disabled: set[str], adult: bool) -> dict:
@@ -136,7 +142,7 @@ class SearchService:
     async def _check_one(self, plugin: Plugin) -> None:
         quoted = urllib.parse.quote(plugin.test_query)
         try:
-            results, _, run = await self._search_one(plugin, "all", quoted)
+            results, _, run = await self._search_one(plugin, "all", quoted, self._health_slots)
         except Exception as exc:  # noqa: BLE001 - a broken plugin must not stop the check
             results, run = [], None
             error = repr(exc)

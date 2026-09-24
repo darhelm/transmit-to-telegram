@@ -5,6 +5,13 @@
 
 import json
 import re
+from typing import NotRequired, TypedDict
+
+# Newer plugins annotate their results with this type (as in qBittorrent's novaprinter).
+SearchResults = TypedDict("SearchResults", {
+    "link": str, "name": str, "size": "float | int | str", "seeds": int, "leech": int,
+    "engine_url": str, "desc_link": NotRequired[str], "pub_date": NotRequired[int],
+})
 
 _sizeUnitRegex = re.compile(r"^(?P<size>\d*\.?\d+) *(?P<unit>[a-z]+)?", re.IGNORECASE)
 

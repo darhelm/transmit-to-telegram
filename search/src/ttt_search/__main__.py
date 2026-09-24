@@ -50,6 +50,7 @@ async def main() -> None:
         deadline=_num("SEARCH_DEADLINE_SEC", 20),
         concurrency=int(_num("SEARCH_CONCURRENCY", 10)),
         max_results=int(_num("SEARCH_MAX_RESULTS", 100)),
+        grace=_num("SEARCH_RESULT_GRACE_SEC", 5),
         fetch=_fetch,
     )
     periodic = asyncio.create_task(_periodic(service, _num("SEARCH_HEALTHCHECK_HOURS", 24)))

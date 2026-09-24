@@ -25,7 +25,8 @@ class FakeRunner:
         self.fail, self.timeout = set(fail), set(timeout)
         self.calls = []
 
-    async def __call__(self, plugin_file, support_dir, args, timeout, max_output=1 << 20):
+    async def __call__(self, plugin_file, support_dir, args, timeout,
+                       max_output=1 << 20, max_lines=None, grace=None):
         self.calls.append(args)
         pid = args[1]
         if pid in self.timeout:
@@ -147,3 +148,64 @@ async def test_update_check_flags_changed_sources():
 def test_result_dicts_are_json_serializable():
     r = Result("n", 1, 1, 0, "magnet:?x", "", -1, "", "p", None)
     json.dumps(r.to_dict())
+
+
+async def test_timed_out_plugin_with_results_counts_as_working():
+    class Partial(FakeRunner):
+        async def __call__(self, plugin_file, support_dir, args, timeout,
+                           max_output=1 << 20, max_lines=None, grace=None):
+            self.calls.append(args)
+            return RunResult([row(args[1] + "-partial")], "", None, True, False)
+
+    s = service(Partial())
+    result = await s.search("all", "x", set(), adult=False)
+    assert result["failed"] == 0 and len(result["results"]) == 3
+    await s.healthcheck()
+    assert {p["status"] for p in s.status()} == {"healthy"}
+
+
+async def test_health_checks_never_delay_user_searches():
+    import asyncio
+
+    release = asyncio.Event()
+
+    class HealthBlocks(FakeRunner):
+        async def __call__(self, plugin_file, support_dir, args, timeout,
+                           max_output=1 << 20, max_lines=None, grace=None):
+            if args[0] == "search" and args[3] == "2024":  # the health-check query
+                await release.wait()
+            return await super().__call__(plugin_file, support_dir, args, timeout, max_output)
+
+    s = service(HealthBlocks(), concurrency=1)
+    check = asyncio.create_task(s.healthcheck())
+    await asyncio.sleep(0.05)  # health checks now hold their own slots
+    result = await asyncio.wait_for(s.search("anime", "x", set(), adult=False), 2)
+    assert result["searched"] == 1 and result["failed"] == 0
+    release.set()
+    await check
+
+
+async def test_service_caps_results_per_plugin():
+    seen = {}
+
+    class Capture(FakeRunner):
+        async def __call__(self, plugin_file, support_dir, args, timeout, max_output=1 << 20,
+                           max_lines=None, grace=None):
+            seen[args[1]] = max_lines
+            return await super().__call__(plugin_file, support_dir, args, timeout, max_output)
+
+    await service(Capture(), max_results=100).search("anime", "x", set(), adult=False)
+    assert seen == {"nyaa": 100}
+
+
+async def test_service_passes_the_result_grace_period():
+    seen = {}
+
+    class Capture(FakeRunner):
+        async def __call__(self, plugin_file, support_dir, args, timeout, max_output=1 << 20,
+                           max_lines=None, grace=None):
+            seen[args[1]] = grace
+            return await super().__call__(plugin_file, support_dir, args, timeout, max_output)
+
+    await service(Capture(), grace=5.0).search("anime", "x", set(), adult=False)
+    assert seen == {"nyaa": 5.0}

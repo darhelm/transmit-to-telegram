@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MIB = 1024 * 1024
-SUPPORT_FILES = ("novaprinter.py", "helpers.py")
+SUPPORT_FILES = ("novaprinter.py", "helpers.py", "helpers_upstream.py")
 
 
 @dataclass(frozen=True)
@@ -49,21 +49,37 @@ def _kill_group(proc: asyncio.subprocess.Process) -> None:
         os.killpg(proc.pid, signal.SIGKILL)
 
 
-async def _read_capped(stream: asyncio.StreamReader, limit: int,
-                       on_limit=None) -> tuple[bytes, bool]:
-    data = bytearray()
+async def _pump(stream: asyncio.StreamReader, buffer: bytearray, limit: int,
+                on_limit=None, max_lines: int | None = None, on_first_line=None) -> bool:
+    """Append stream data to buffer (which survives a timeout).
+
+    Returns True if the byte cap or the line cap was hit; on_limit() then stops the writer,
+    which would otherwise block on a full pipe (or keep paging) until the timeout.
+    """
     while chunk := await stream.read(65536):
-        if len(data) + len(chunk) > limit:
-            data += chunk[: limit - len(data)]
+        room = limit - len(buffer)
+        if len(chunk) > room:
+            buffer += chunk[:room]
             if on_limit is not None:
-                on_limit()  # stop the writer now, or it blocks on a full pipe until timeout
-            return bytes(data), True
-        data += chunk
-    return bytes(data), False
+                on_limit()
+            return True
+        buffer += chunk
+        if on_first_line is not None and b"\n" in buffer:
+            on_first_line()
+            on_first_line = None
+        if max_lines is not None and buffer.count(b"\n") >= max_lines:
+            if on_limit is not None:
+                on_limit()
+            return True
+    return False
 
 
 async def run_plugin(plugin_file: Path, support_dir: Path, args: list[str], timeout: float,
-                     max_output: int = MIB) -> RunResult:
+                     max_output: int = MIB, max_lines: int | None = None,
+                     grace: float | None = None) -> RunResult:
+    """grace: once the plugin prints its first line, stop it at most this many seconds
+    later (keeping its output). Plugins that page slowly otherwise hold a search until
+    the full timeout."""
     workdir = Path(tempfile.mkdtemp(prefix="plugin-"))
     try:
         shutil.copy2(plugin_file, workdir / plugin_file.name)
@@ -79,12 +95,20 @@ async def run_plugin(plugin_file: Path, support_dir: Path, args: list[str], time
             preexec_fn=_limits, start_new_session=True,
         )
         timed_out = truncated = False
-        stdout = stderr = b""
+        stdout, stderr = bytearray(), bytearray()  # keep what was printed even on timeout
+        loop = asyncio.get_running_loop()
         try:
-            async with asyncio.timeout(timeout):
-                (stdout, truncated), (stderr, _) = await asyncio.gather(
-                    _read_capped(proc.stdout, max_output, lambda: _kill_group(proc)),
-                    _read_capped(proc.stderr, 64 * 1024))
+            async with asyncio.timeout(timeout) as scope:
+                def shorten() -> None:
+                    if grace is not None:
+                        when = loop.time() + grace
+                        if scope.when() is None or when < scope.when():
+                            scope.reschedule(when)
+
+                truncated, _ = await asyncio.gather(
+                    _pump(proc.stdout, stdout, max_output, lambda: _kill_group(proc), max_lines,
+                          shorten),
+                    _pump(proc.stderr, stderr, 64 * 1024))
                 await proc.wait()
         except TimeoutError:
             timed_out = True
@@ -92,10 +116,10 @@ async def run_plugin(plugin_file: Path, support_dir: Path, args: list[str], time
             _kill_group(proc)  # also reaps anything the plugin started
             with contextlib.suppress(ProcessLookupError):
                 await asyncio.wait_for(proc.wait(), 5)
-        text = stdout.decode("utf-8", errors="replace")
+        text = bytes(stdout).decode("utf-8", errors="replace")
         return RunResult(
             lines=[line for line in text.splitlines() if line.strip()],
-            stderr=stderr.decode("utf-8", errors="replace")[-4000:],
+            stderr=bytes(stderr).decode("utf-8", errors="replace")[-4000:],
             returncode=proc.returncode,
             timed_out=timed_out,
             truncated=truncated,

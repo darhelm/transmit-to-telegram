@@ -12,7 +12,8 @@ P = Plugin("nyaa", "nyaa.py", "Nyaa", "https://nyaa.si", "https://raw/nyaa", "0"
            ("all", "anime"), False, True, "2024")
 
 
-async def runner(plugin_file, support_dir, args, timeout, max_output=1 << 20):
+async def runner(plugin_file, support_dir, args, timeout, max_output=1 << 20, max_lines=None,
+                 grace=None):
     if args[0] == "resolve":
         return RunResult([json.dumps({"magnet": "magnet:?xt=urn:btih:" + "a" * 40})], "", 0,
                          False, False)
