@@ -235,6 +235,9 @@ class Database:
             "DELETE FROM cleanup WHERE chat_id = ? AND msg_id = ?", (chat_id, msg_id)
         )
 
+    async def drop_group(self, grp: str) -> None:
+        await self._write("DELETE FROM cleanup WHERE grp = ?", (grp,))
+
     async def group_exists(self, grp: str) -> bool:
         async with self.conn.execute("SELECT 1 FROM cleanup WHERE grp = ? LIMIT 1", (grp,)) as cur:
             return await cur.fetchone() is not None

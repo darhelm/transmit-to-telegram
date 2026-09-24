@@ -8,6 +8,8 @@ Rules:
   queue moves on
 - every message and file of a job is deleted ``cleanup_delay`` after it ends;
   sending the same torrent again within that window re-sends it and restarts the timer
+- a cancelled download's files stay ``cancelled_keep`` instead; sending the same
+  torrent again within that time continues from them
 """
 
 from __future__ import annotations
@@ -116,11 +118,23 @@ class Job:
     upload_left: int = 0
     down_bps: float = 0.0
     up_bps: float = 0.0
-    cleanup_at: float | None = None
+    cleanup_at: float | None = None  # when its files get deleted
+    resume: Kept | None = None  # a cancelled download of the same torrent to continue
+    has_files: bool = False  # its download folder exists and is tracked for cleanup
 
     @property
     def grp(self) -> str:
+        """Chat messages (and scratch files) of the job."""
         return f"job:{self.id}"
+
+    @property
+    def files_grp(self) -> str:
+        """The downloaded files; may outlive the messages when cancelled."""
+        return files_grp(self.id)
+
+
+def files_grp(job_id: int) -> str:
+    return f"files:{job_id}"
 
 
 @dataclass(eq=False)
@@ -131,6 +145,15 @@ class Sent:
     documents: list
     parts: int
     busy: bool = False
+
+
+@dataclass(eq=False)
+class Kept:
+    """A cancelled download's files, kept for a while in case it's requested again."""
+
+    job_id: int
+    save: Path
+    expires_at: float | None  # None while a new job has claimed it
 
 
 @dataclass(frozen=True)
@@ -157,6 +180,7 @@ class JobManager:
         self.by_hash: dict[str, Job] = {}  # torrents being processed
         self.queue: list[Job] = []
         self.sent: dict[str, Sent] = {}
+        self.kept: dict[str, Kept] = {}
         self._lock = asyncio.Lock()
         cleaner.on_group_done(self._on_group_done)
 
@@ -231,10 +255,16 @@ class JobManager:
                 self.jobs[job.id] = job
                 self.by_user[user_id] = job
                 self.by_hash[source.info_hash] = job
+                kept = self.kept.get(source.info_hash)
+                if kept is not None and kept.expires_at is not None:
+                    kept.expires_at = None  # claimed: don't delete while this job runs
+                    job.resume = kept
         if busy_key is not None:
             await self._edit(chat_id, status.id, t(lang, busy_key))
             await self.ephemeral(chat_id, [msg_id, status.id])
             return
+        if job.resume is not None:
+            await self.cleaner.schedule(files_grp(job.resume.job_id), PAUSED)
         await self.cleaner.track(job.grp, chat_id, [msg_id, status.id])
         job.task = asyncio.create_task(self._lifecycle(job), name=f"job-{job.id}")
 
@@ -394,8 +424,11 @@ class JobManager:
             await self._edit(job.chat_id, job.queue_msg, t(job.lang, "queue_started"))
         save = self.cfg.downloads_dir / str(job.id)
         out = self.cfg.downloads_dir / f"{job.id}.out"
-        await self.cleaner.track_path(job.grp, save)
-        await self.cleaner.track_path(job.grp, out)
+        if job.resume is not None:
+            await self._take_over(job, save)
+        await self.cleaner.track_path(job.files_grp, save)
+        await self.cleaner.track_path(job.grp, out)  # zip parts: never worth keeping
+        job.has_files = True
 
         await self._download(job, save)
 
@@ -413,6 +446,31 @@ class JobManager:
             job.queue_msg = None
         await self._announce_done(target, "done", parts, job)
         self.sent[job.source.info_hash] = Sent(job, documents, parts)
+
+    async def _take_over(self, job: Job, save: Path) -> None:
+        """Continue from a cancelled download of the same torrent."""
+        kept, job.resume = job.resume, None
+        if self.kept.get(job.source.info_hash) is kept:
+            del self.kept[job.source.info_hash]
+        await self.cleaner.drop(files_grp(kept.job_id))
+        try:
+            if kept.save.is_dir() and not save.exists():
+                await asyncio.to_thread(os.rename, kept.save, save)
+                log.info("job %s continues the download of job %s", job.id, kept.job_id)
+        except OSError:
+            log.warning("could not take over files of job %s", kept.job_id, exc_info=True)
+        finally:
+            if kept.save.exists():
+                await asyncio.to_thread(remove_tree, kept.save, self.cfg.downloads_dir)
+            self.storage.release(kept.job_id)
+
+    async def _release_claim(self, job: Job) -> None:
+        """The job ended before using the kept files: give them their time back."""
+        kept, job.resume = job.resume, None
+        if kept is None or self.kept.get(job.source.info_hash) is not kept:
+            return
+        kept.expires_at = time.time() + self.cfg.cancelled_keep
+        await self.cleaner.schedule(files_grp(kept.job_id), self.cfg.cancelled_keep)
 
     # --- downloading --------------------------------------------------------
 
@@ -576,6 +634,7 @@ class JobManager:
         job = sent.job
         sent.busy = True
         await self.cleaner.schedule(job.grp, PAUSED)
+        await self.cleaner.schedule(job.files_grp, PAUSED)
         await self.cleaner.track(job.grp, target.chat_id, [request_msg, target.status_msg])
         try:
             try:
@@ -597,6 +656,7 @@ class JobManager:
             sent.busy = False
             job.cleanup_at = time.time() + self.cfg.cleanup_delay
             await self.cleaner.schedule(job.grp, self.cfg.cleanup_delay)
+            await self.cleaner.schedule(job.files_grp, self.cfg.cleanup_delay)
 
     # --- ending -------------------------------------------------------------
 
@@ -609,24 +669,43 @@ class JobManager:
                 del self.by_user[job.user_id]
             if self.by_hash.get(job.source.info_hash) is job:
                 del self.by_hash[job.source.info_hash]
+
+        files_delay = self.cfg.cleanup_delay
+        await self._release_claim(job)
+        if state == JobState.CANCELLED and job.has_files:
+            files_delay = self.cfg.cancelled_keep
+            self.kept[job.source.info_hash] = Kept(
+                job.id, self.cfg.downloads_dir / str(job.id), time.time() + files_delay)
+        if state == JobState.CANCELLED and job.source.info_hash in self.kept:
+            key, kwargs = "cancelled_kept", {
+                "keep": fmt.duration(self.cfg.cancelled_keep, job.lang)}
         if key:
             await self._edit(job.chat_id, job.status_msg, t(job.lang, key, **kwargs))
         try:
             await self.db.update_job(job.id, state=state.value, finished_at=int(time.time()))
         except Exception:
             log.exception("could not record the end of job %s", job.id)
-        job.cleanup_at = time.time() + self.cfg.cleanup_delay
+        job.cleanup_at = time.time() + files_delay
         await self.cleaner.schedule(job.grp, self.cfg.cleanup_delay)
+        if job.has_files:
+            await self.cleaner.schedule(job.files_grp, files_delay)
         await self.pump()
 
     async def _on_group_done(self, grp: str) -> None:
+        if grp.startswith("files:"):  # a job's downloaded files are gone
+            job_id = int(grp[6:])
+            self.storage.release(job_id)
+            for info_hash, kept in list(self.kept.items()):
+                if kept.job_id == job_id:
+                    del self.kept[info_hash]
+            await self.pump()
+            return
         if not grp.startswith("job:"):
             return
         job = self.jobs.get(int(grp[4:]))
         if job is None or job.state not in ENDED:
             return
         del self.jobs[job.id]
-        self.storage.release(job.id)
         sent = self.sent.get(job.source.info_hash)
         if sent is not None and sent.job is job:
             del self.sent[job.source.info_hash]
@@ -660,6 +739,10 @@ class JobManager:
                 running.append(Busy(0.0, max((other.cleanup_at or now) - now, 0.0), held))
                 continue
             running.append(Busy(active, active + self.cfg.cleanup_delay, held))
+        for kept in self.kept.values():  # cancelled downloads waiting to be deleted
+            held = self.storage.held_by(kept.job_id)
+            if held and kept.job_id not in self.jobs and kept.expires_at is not None:
+                running.append(Busy(0.0, max(kept.expires_at - now, 0.0), held))
 
         def plan(j: Job) -> Planned:
             size = j.meta.total_size if j.meta else 0

@@ -28,6 +28,7 @@
   "btn_confirm": "✅ Download",
   "btn_cancel": "❌ Cancel",
   "cancelled": "Cancelled.",
+  "cancelled_kept": "Cancelled. What was already downloaded stays on the server for {keep}. Send the same torrent again within that time to continue where it stopped.",
   "confirm_expired": "No answer in time, so this was cancelled.",
   "nothing_to_cancel": "Nothing to cancel.",
   "queued": "⏳ The server is busy right now, so your download is waiting in line.\nEstimated start: in about {eta}.\n\nThis message stays until your file is sent.",

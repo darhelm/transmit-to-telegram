@@ -77,6 +77,8 @@ class FakeEngine:
         self.files = files
         self.failures_left = 0
         self.starts = 0
+        self.hold = False  # keep reporting "in progress" until cleared
+        self.found_existing: list[bool] = []  # per start: was data already on disk?
 
     async def probe(self, source, scratch, timeout):
         return TorrentMeta(info_hash=source.info_hash, name="Show", files=self.files,
@@ -84,6 +86,7 @@ class FakeEngine:
 
     async def start(self, meta, save_path):
         self.starts += 1
+        self.found_existing.append(all((save_path / f.path).exists() for f in meta.files))
         for f in meta.files:
             path = save_path / f.path
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -95,6 +98,8 @@ class FakeEngine:
         if self.failures_left:
             self.failures_left -= 1
             return DownloadStatus(0, total, 0.0, 0, 0, False, "connection reset")
+        if self.hold:
+            return DownloadStatus(total // 2, total, 500.0, 5, 2, False, None)
         return DownloadStatus(total, total, 1000.0, 5, 2, True, None)
 
     def remove(self, handle):
@@ -155,8 +160,9 @@ async def run_to_end(env, job, confirm=True):
 
 
 async def expire_cleanup(env, job):
-    """Pretend the job's cleanup delay has passed."""
+    """Pretend the job's cleanup delays (messages and files) have passed."""
     await env.cleaner.schedule(job.grp, -1)
+    await env.cleaner.schedule(job.files_grp, -1)
     await env.cleaner.tick()
 
 
@@ -263,3 +269,61 @@ async def test_same_torrent_within_window_is_resent(env):
     assert len(env.client.files) == uploads + 1
     assert env.client.files[-1][1].startswith("ref:")  # by reference, no re-upload
     assert HASH_A in env.jobs.sent
+
+
+async def cancel_mid_download(env, user_id):
+    env.engine.hold = True
+    job = await submit(env, user_id)
+    await until(lambda: job.state == JobState.AWAITING)
+    env.jobs.confirm(job.id, user_id)
+    await until(lambda: job.state == JobState.DOWNLOADING and env.engine.starts == 1)
+    await asyncio.sleep(0.05)
+    assert env.jobs.cancel(job.id, user_id)
+    await asyncio.wait_for(job.task, 5)
+    env.engine.hold = False
+    return job
+
+
+async def test_cancelled_download_is_kept_then_deleted(env):
+    job = await cancel_mid_download(env, 10)
+    save = env.cfg.downloads_dir / str(job.id)
+    assert job.state == JobState.CANCELLED
+    assert "stays on the server" in env.client.texts[job.status_msg]
+    assert HASH_A in env.jobs.kept
+
+    # the messages go after the normal delay, the files don't
+    await env.cleaner.schedule(job.grp, -1)
+    await env.cleaner.tick()
+    assert job.status_msg in env.client.deleted
+    assert save.exists() and env.storage.held_by(job.id) > 0
+
+    # nobody asked again: files deleted, space freed
+    await env.cleaner.schedule(job.files_grp, -1)
+    await env.cleaner.tick()
+    assert not save.exists()
+    assert env.storage.held_by(job.id) == 0 and HASH_A not in env.jobs.kept
+
+
+async def test_requesting_again_continues_the_cancelled_download(env):
+    old = await cancel_mid_download(env, 10)
+    old_save = env.cfg.downloads_dir / str(old.id)
+    new = await submit(env, 20)  # someone else, same torrent
+    await run_to_end(env, new)
+
+    assert new.state == JobState.DONE
+    assert env.engine.found_existing == [False, True]  # second start found the data
+    assert not old_save.exists()
+    assert env.storage.held_by(old.id) == 0
+    assert HASH_A not in env.jobs.kept
+    assert await env.db.group_exists(old.files_grp) is False
+
+
+async def test_declining_the_new_request_restarts_the_keep_timer(env):
+    old = await cancel_mid_download(env, 10)
+    kept = env.jobs.kept[HASH_A]
+    new = await submit(env, 20)
+    assert kept.expires_at is None  # claimed while the new job is pending
+    await run_to_end(env, new, confirm=False)
+    assert kept.expires_at is not None and env.jobs.kept[HASH_A] is kept
+    assert (env.cfg.downloads_dir / str(old.id)).exists()
+    assert "stays on the server" in env.client.texts[new.status_msg]

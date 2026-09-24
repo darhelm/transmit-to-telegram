@@ -37,6 +37,7 @@ class Config:
     metadata_timeout: float
     confirm_timeout: float
     cleanup_delay: float
+    cancelled_keep: float
     blocked_extensions: frozenset[str]
     torrent_port: int
     safety_margin: int
@@ -116,6 +117,7 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         metadata_timeout=_int(env, "METADATA_TIMEOUT_SEC", 120, lo=10, hi=3600),
         confirm_timeout=_int(env, "CONFIRM_TIMEOUT_SEC", 300, lo=30, hi=3600),
         cleanup_delay=_int(env, "CLEANUP_DELAY_SEC", 60, lo=10, hi=3600),
+        cancelled_keep=_int(env, "CANCELLED_KEEP_SEC", 300, lo=10, hi=24 * 3600),
         blocked_extensions=parse_extensions(
             env.get("BLOCKED_EXTENSIONS", DEFAULT_BLOCKED_EXTENSIONS)
         ),

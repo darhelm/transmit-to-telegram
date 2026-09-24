@@ -50,6 +50,10 @@ class Cleaner:
     async def forget(self, chat_id: int, msg_id: int) -> None:
         await self._db.forget_message(chat_id, msg_id)
 
+    async def drop(self, grp: str) -> None:
+        """Forget a group without deleting anything (its files were taken over)."""
+        await self._db.drop_group(grp)
+
     async def run(self) -> None:
         while True:
             try:

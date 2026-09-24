@@ -11,6 +11,8 @@ A Telegram bot that downloads torrents on your server and sends the files to you
    - anything bigger → one zip, cut into `name_part01.zip`, `name_part02.zip`, … (see [Joining split downloads](#joining-split-downloads))
 5. **One minute later everything is deleted**: the files and messages in the chat, and the files on the server. Save or forward what you need before then. If someone sends the same torrent again within that minute, the bot re-sends it instantly and the minute starts over.
 
+If you cancel a download partway through, what was already downloaded stays on the server for **5 minutes**. Send the same torrent again within that time and the download continues from there instead of starting over. Otherwise it's deleted.
+
 Only people the admin authorizes can use the bot. Everyone else is ignored completely.
 
 ## Requirements
@@ -86,6 +88,7 @@ All settings are in `.env`. `.env.example` documents each one. The ones you're m
 | `PART_SIZE_MB` | 1950 | Size of each zip part (Telegram's limit is 2000 MB) |
 | `MAX_ACTIVE_DOWNLOADS` | 3 | Downloads (one per user) that may run at the same time |
 | `CLEANUP_DELAY_SEC` | 60 | How long files and messages stay before being deleted |
+| `CANCELLED_KEEP_SEC` | 300 | How long a cancelled download's files stay, so it can be continued |
 | `STALL_TIMEOUT_MIN` | 15 | A download with no progress this long counts as broken |
 | `BLOCKED_EXTENSIONS` | exe, msi, bat, … | Torrents containing these file types are rejected |
 | `PUBLISH_PORT` | 0 | `1` opens `TORRENT_PORT` on the host for faster downloads |
