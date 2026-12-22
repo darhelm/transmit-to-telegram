@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The same containers as `make test`. The job names are the required checks on main.
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build --target test -t ttt:test .
+      - run: docker run --rm --network none ttt:test
+
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Unlicensed plugins are not committed
+        run: |
+          for file in $(jq -r '.plugins[] | select(.bundled == false) | .file' search/plugins/manifest.json); do
+            if git ls-files --error-unmatch "search/plugins/$file" 2>/dev/null; then
+              echo "::error::search/plugins/$file has no license and must not be committed"; exit 1
+            fi
+            git check-ignore -q "search/plugins/$file" || { echo "::error::add $file to .gitignore"; exit 1; }
+          done
+      - run: docker build --target test -t ttt-search:test search
+      - run: docker run --rm --network none ttt-search:test
