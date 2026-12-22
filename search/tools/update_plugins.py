@@ -1,6 +1,7 @@
 """Vendor and update pinned qBittorrent search plugins.
 
   python search/tools/update_plugins.py --init   # first vendoring from the wiki (public sites)
+  python search/tools/update_plugins.py --fetch  # download the plugins the repo doesn't bundle
   python search/tools/update_plugins.py          # re-check pinned plugins, show diffs, confirm
 
 Nothing here runs plugin code. Standard library only.
@@ -15,6 +16,7 @@ import json
 import re
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -123,6 +125,43 @@ def _entry(report: scan.ScanReport, source_url: str, body: bytes, name: str) -> 
     }
 
 
+def _matches(path: Path, sha256: str) -> bool:
+    return path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == sha256
+
+
+def _fetch_one(entry: dict) -> str | None:
+    """Download one plugin; returns what went wrong, or None. Only the reviewed version
+    (its sha256 is in the manifest) is ever written."""
+    try:
+        body = fetch(entry.get("pinned") or entry["source"])
+    except Exception as exc:  # noqa: BLE001
+        return f"download failed ({exc})"
+    if hashlib.sha256(body).hexdigest() != entry["sha256"]:
+        return "the author changed it; review it with `make plugins-update`"
+    path = PLUGINS / entry["file"]
+    path.write_bytes(body)
+    path.chmod(0o644)  # the search container reads it as another user
+    return None
+
+
+def fetch_unbundled() -> int:
+    """Get the plugins that have no license, so the repo can't include them. A plugin that
+    can't be downloaded is skipped: the search service runs without it."""
+    manifest = json.loads((PLUGINS / "manifest.json").read_text())
+    missing = [e for e in manifest["plugins"] if not e.get("bundled", True)
+               and not _matches(PLUGINS / e["file"], e["sha256"])]
+    if not missing:
+        return 0
+    print(f"Downloading {len(missing)} search plugins from their authors...")
+    with ThreadPoolExecutor(8) as pool:
+        problems = list(pool.map(_fetch_one, missing))
+    for entry, problem in zip(missing, problems, strict=True):
+        if problem:
+            print(f"SKIP {entry['id']}: {problem}")
+    print(f"Downloaded {problems.count(None)} of {len(missing)}.")
+    return 0
+
+
 def init() -> int:
     rows = [r for r in parse_wiki(fetch(WIKI_RAW).decode()) if r.section == PUBLIC]
     fetched, hosts = {}, {}
@@ -140,6 +179,9 @@ def init() -> int:
         hosts[row.source_url] = _host(report.site)
     chosen = pick_per_site([v[0] for v in fetched.values()], hosts)
     PLUGINS.mkdir(parents=True, exist_ok=True)
+    manifest_path = PLUGINS / "manifest.json"
+    known = json.loads(manifest_path.read_text())["plugins"] if manifest_path.is_file() else []
+    bundled = {e["id"] for e in known if e.get("bundled", True)}
     entries, seen_ids = [], set()
     for row in chosen:
         _, body, report = fetched[row.source_url]
@@ -148,6 +190,8 @@ def init() -> int:
             print(f"SKIP {row.name}: duplicate plugin id {entry['id']}")
             continue
         seen_ids.add(entry["id"])
+        if entry["id"] not in bundled:
+            entry["bundled"] = False
         (PLUGINS / entry["file"]).write_bytes(body)
         entries.append(entry)
         notes = f" (notes: {'; '.join(report.notes)})" if report.notes else ""
@@ -155,8 +199,10 @@ def init() -> int:
     # helpers.py (ours) re-exports this unmodified upstream copy with compatibility names
     (PLUGINS / "helpers_upstream.py").write_bytes(fetch(HELPERS_URL))
     entries.sort(key=lambda e: e["id"])
-    (PLUGINS / "manifest.json").write_text(json.dumps({"plugins": entries}, indent=2) + "\n")
+    manifest_path.write_text(json.dumps({"plugins": entries}, indent=2) + "\n")
     print(f"\nVendored {len(entries)} plugins into {PLUGINS}")
+    print("List every plugin with \"bundled\": false in .gitignore. To bundle one, check its "
+          "license first and add it to THIRD_PARTY_NOTICES.md.")
     return 0
 
 
@@ -174,7 +220,8 @@ def update() -> int:
         if digest == entry["sha256"]:
             continue
         report = scan.scan_source(body)
-        old = (PLUGINS / entry["file"]).read_text(errors="replace").split("\n")
+        path = PLUGINS / entry["file"]
+        old = path.read_text(errors="replace").split("\n") if path.is_file() else []
         new = body.decode("utf-8", errors="replace").split("\n")
         print("\n".join(safe_line(line) for line in difflib.unified_diff(
             old, new, entry["file"], entry["file"] + " (new)", lineterm="")))
@@ -191,6 +238,7 @@ def update() -> int:
             continue
         (PLUGINS / entry["file"]).write_bytes(body)
         entry.update({k: new_entry[k] for k in ("sha256", "categories", "download_torrent")})
+        entry.pop("pinned", None)  # it points at the old version
         changed = True
     if changed:
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
@@ -202,5 +250,8 @@ def update() -> int:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--init", action="store_true", help="vendor plugins from the wiki")
-    sys.exit(init() if parser.parse_args().init else update())
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--init", action="store_true", help="vendor plugins from the wiki")
+    mode.add_argument("--fetch", action="store_true", help="download the unbundled plugins")
+    args = parser.parse_args()
+    sys.exit(init() if args.init else fetch_unbundled() if args.fetch else update())

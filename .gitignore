@@ -7,3 +7,24 @@ __pycache__/
 .venv/
 *.egg-info/
 build/
+
+# Plugins without a license: downloaded by `make plugins-fetch`, never committed
+search/plugins/ali213.py
+search/plugins/anidex.py
+search/plugins/apachetorrent.py
+search/plugins/bt4gprx.py
+search/plugins/cpasbien.py
+search/plugins/dodi_repacks.py
+search/plugins/eztvx.py
+search/plugins/magnetdl.py
+search/plugins/onlinefix.py
+search/plugins/pediatorrent.py
+search/plugins/redetorrent.py
+search/plugins/sktorrent.py
+search/plugins/smallgames.py
+search/plugins/subsplease.py
+search/plugins/thepiratebay.py
+search/plugins/torrent9.py
+search/plugins/torrentdownload.py
+search/plugins/torrentgalaxy.py
+search/plugins/yts.py

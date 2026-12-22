@@ -13,10 +13,10 @@ RUN_UID := $(or $(PUID),10001)
 RUN_GID := $(or $(PGID),10001)
 
 .DEFAULT_GOAL := help
-.PHONY: help env build up down restart logs ps test lint clean purge check-env data-dir plugins-update
+.PHONY: help env build up down restart logs ps test lint clean purge check-env data-dir plugins-fetch plugins-update
 
 help: ## Show this help
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-9s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-15s %s\n", $$1, $$2}'
 
 # The container runs as your user, but never as root: as root, 10001 is used instead.
 env: ## Create .env from .env.example (never overwrites an existing one)
@@ -42,10 +42,10 @@ data-dir:
 		else echo "./data is owned by user $$owner but the bot runs as $(RUN_UID)."; \
 			echo "Fix it with: sudo chown -R $(RUN_UID):$(RUN_GID) data"; exit 1; fi; fi
 
-build: check-env ## Build the image
+build: check-env plugins-fetch ## Build the image
 	$(COMPOSE) build
 
-up: check-env data-dir ## Build (if needed) and start the bot in the background
+up: check-env data-dir plugins-fetch ## Build (if needed) and start the bot in the background
 	$(COMPOSE) up -d --build
 
 down: ## Stop and remove the container (data is kept)
@@ -71,6 +71,13 @@ lint: ## Run the linters only
 	docker run --rm --network none $(IMAGE_TEST) ruff check src tests
 	docker build --target test -t $(IMAGE_TEST)-search search
 	docker run --rm --network none $(IMAGE_TEST)-search ruff check src tests tools
+
+# These have no license, so the repo can't include them. Runs in a container (no Python needed
+# on the host); if it fails, search works without them.
+plugins-fetch: ## Download the search plugins that aren't bundled (`make up` does this)
+	@docker run --rm --user "$$(id -u):$$(id -g)" -v "$(CURDIR)/search:/search" \
+		-e PYTHONDONTWRITEBYTECODE=1 python:3.12-slim python /search/tools/update_plugins.py --fetch \
+		|| echo "Could not download the unbundled search plugins; continuing without them."
 
 plugins-update: ## Check pinned search plugins for new versions; review diffs and accept each
 	python3 search/tools/update_plugins.py

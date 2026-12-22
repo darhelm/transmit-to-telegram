@@ -1,3 +1,5 @@
+import hashlib
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -132,3 +134,58 @@ def test_scan_accepts_utf8_cookie():
 def test_diff_output_is_made_safe_for_the_terminal():
     shown = update_plugins.safe_line("ok\x1b[2K\rhidden\x07")
     assert "\x1b" not in shown and "\r" not in shown and "\x07" not in shown
+
+
+def _manifest(tmp_path, monkeypatch, entries, responses):
+    """Point the tool at a temp plugins dir and a fake network; returns the fetched URLs."""
+    (tmp_path / "manifest.json").write_text(json.dumps({"plugins": entries}))
+    monkeypatch.setattr(update_plugins, "PLUGINS", tmp_path)
+    fetched = []
+
+    def fake_fetch(url):
+        fetched.append(url)
+        if url not in responses:
+            raise OSError("offline")
+        return responses[url]
+
+    monkeypatch.setattr(update_plugins, "fetch", fake_fetch)
+    return fetched
+
+
+def _unbundled(pid, body, **extra):
+    return {"id": pid, "file": f"{pid}.py", "source": f"https://x/{pid}", "bundled": False,
+            "sha256": hashlib.sha256(body).hexdigest(), **extra}
+
+
+def test_fetch_downloads_only_missing_unbundled_plugins(tmp_path, monkeypatch):
+    (tmp_path / "have.py").write_bytes(b"have")
+    (tmp_path / "stale.py").write_bytes(b"old")
+    entries = [_unbundled("have", b"have"), _unbundled("stale", b"new"),
+               _unbundled("pin", b"pin", pinned="https://x/commit/pin"),
+               {"id": "ours", "file": "ours.py", "source": "https://x/ours", "sha256": "0"}]
+    fetched = _manifest(tmp_path, monkeypatch, entries,
+                        {"https://x/stale": b"new", "https://x/commit/pin": b"pin"})
+    assert update_plugins.fetch_unbundled() == 0
+    assert sorted(fetched) == ["https://x/commit/pin", "https://x/stale"]
+    assert (tmp_path / "stale.py").read_bytes() == b"new"
+    assert (tmp_path / "pin.py").read_bytes() == b"pin"
+
+
+def test_fetch_never_writes_an_unreviewed_version(tmp_path, monkeypatch, capsys):
+    entries = [_unbundled("changed", b"reviewed"), _unbundled("gone", b"gone")]
+    _manifest(tmp_path, monkeypatch, entries, {"https://x/changed": b"something else"})
+    assert update_plugins.fetch_unbundled() == 0  # `make up` must still work without them
+    assert not (tmp_path / "changed.py").exists() and not (tmp_path / "gone.py").exists()
+    out = capsys.readouterr().out
+    assert "SKIP changed" in out and "SKIP gone" in out
+
+
+def test_update_handles_a_plugin_that_was_never_downloaded(tmp_path, monkeypatch):
+    new = GOOD.encode()
+    entry = _unbundled("nyaasi", b"old", name="Nyaa", pinned="https://x/commit/old")
+    _manifest(tmp_path, monkeypatch, [entry], {"https://x/nyaasi": new})
+    monkeypatch.setattr("builtins.input", lambda _: "y")
+    assert update_plugins.update() == 0
+    (saved,) = json.loads((tmp_path / "manifest.json").read_text())["plugins"]
+    assert saved["sha256"] == hashlib.sha256(new).hexdigest()
+    assert "pinned" not in saved and saved["bundled"] is False

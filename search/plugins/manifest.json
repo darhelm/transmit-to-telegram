@@ -64,7 +64,9 @@
       ],
       "adult": false,
       "download_torrent": false,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/hannsen/qbittorrent_search_plugins/d010ff80be7037ad22f8c180dfa19adc130468af/ali213.py"
     },
     {
       "id": "anidex",
@@ -84,7 +86,9 @@
       ],
       "adult": false,
       "download_torrent": false,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/nindogo/qbtSearchScripts/2e5a319914eea4181ebf0a8622630d814136ba16/anidex.py"
     },
     {
       "id": "animetosho",
@@ -116,7 +120,9 @@
       ],
       "adult": false,
       "download_torrent": false,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://gist.githubusercontent.com/bebetoh/3bb49cdf2b3718937b5446db1e4a4915/raw/1819e3ed75faa0da1571173a677081dc107054aa/apachetorrent.py"
     },
     {
       "id": "audiobookbay",
@@ -163,7 +169,9 @@
       ],
       "adult": false,
       "download_torrent": true,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/TuckerWarlock/qbittorrent-search-plugins/2499845d1b72f75983c37a383adc6e5026adaf57/bt4gprx.com/bt4gprx.py"
     },
     {
       "id": "btdig",
@@ -226,7 +234,9 @@
       ],
       "adult": false,
       "download_torrent": true,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/MarcBresson/cpasbien/8d605b98527cb43181947c26cceb188d7cbf0467/src/cpasbien.py"
     },
     {
       "id": "divxtotal",
@@ -268,7 +278,9 @@
       ],
       "adult": false,
       "download_torrent": false,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/Bioux1/qbtSearchPlugins/e056067d8c8380969cedf8b03fcb4c4dba038aa7/dodi_repacks.py"
     },
     {
       "id": "dontorrent",
@@ -327,7 +339,9 @@
       ],
       "adult": false,
       "download_torrent": true,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/DrPurp/eztvx-qbittorrent-plugin/a219a9dc4abbc57b35e3cd4bbb6787770c58cf41/eztvx.py"
     },
     {
       "id": "fitgirl_repacks",
@@ -433,7 +447,8 @@
       ],
       "adult": false,
       "download_torrent": true,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false
     },
     {
       "id": "maxitorrent",
@@ -575,7 +590,9 @@
       ],
       "adult": false,
       "download_torrent": false,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/caiocinel/onlinefix-qbittorrent-plugin/ffd1f59c6cd2f3f9623ec32bb2a3f1b5de05bbad/onlinefix.py"
     },
     {
       "id": "pediatorrent",
@@ -589,7 +606,9 @@
       ],
       "adult": false,
       "download_torrent": true,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/dangar16/pediatorrent-plugin/5126e0c36fb4a8c1bba1589dd785b97e0a91008f/pediatorrent.py"
     },
     {
       "id": "pirateiro",
@@ -626,7 +645,9 @@
       ],
       "adult": false,
       "download_torrent": false,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://gist.githubusercontent.com/bebetoh/b5e1f4731462de9b837f5026617b1d4a/raw/e71d0020078d56d3f7e9a903ca7b4d44774e10f7/redetorrent.py"
     },
     {
       "id": "rockbox",
@@ -654,7 +675,9 @@
       ],
       "adult": false,
       "download_torrent": false,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/Ashalda/sktorrent-qbt/d27ee44d0d0547f8fe4808efbea175a4f4e8bd07/sktorrent.py"
     },
     {
       "id": "smallgames",
@@ -669,7 +692,9 @@
       ],
       "adult": false,
       "download_torrent": true,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/hannsen/qbittorrent_search_plugins/16bccfa71cd4d5233a3f13ee885490f0605bb88f/smallgames.py"
     },
     {
       "id": "snowfl",
@@ -711,7 +736,9 @@
       ],
       "adult": false,
       "download_torrent": false,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/kli885/qBittorent-SubsPlease-Search-Plugin/04aebf0bff7270f4dd0d53eaf1e0f71f4287bee9/subsplease.py"
     },
     {
       "id": "sukebeisi",
@@ -752,7 +779,8 @@
       ],
       "adult": false,
       "download_torrent": true,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false
     },
     {
       "id": "therarbg",
@@ -816,7 +844,9 @@
       ],
       "adult": false,
       "download_torrent": true,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/menegop/qbfrench/5a014ca395a095677546fe4b2418d5f95759e6b5/torrent9.py"
     },
     {
       "id": "torrentclaw",
@@ -854,7 +884,8 @@
       ],
       "adult": false,
       "download_torrent": true,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false
     },
     {
       "id": "torrentdownloads",
@@ -897,7 +928,9 @@
       ],
       "adult": false,
       "download_torrent": false,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://raw.githubusercontent.com/nindogo/qbtSearchScripts/f089560f36ba08a7b3a2887b70b8e820f29fd319/torrentgalaxy.py"
     },
     {
       "id": "traht",
@@ -998,7 +1031,9 @@
       ],
       "adult": false,
       "download_torrent": false,
-      "test_query": "2024"
+      "test_query": "2024",
+      "bundled": false,
+      "pinned": "https://codeberg.org/lazulyra/qbit-plugins/raw/commit/2537f6ddeeea10a8580c1ff0a49769941c5edc38/yts/yts.py"
     },
     {
       "id": "zooqle",
