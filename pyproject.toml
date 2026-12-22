@@ -3,6 +3,7 @@ name = "transmit-to-telegram"
 version = "1.0.0"
 description = "Telegram bot that downloads torrents and sends the files to the chat"
 requires-python = ">=3.12"
+license = "GPL-3.0-or-later"
 dependencies = [
     "telethon==1.45.0",
     "cryptg==0.6.0",
@@ -18,7 +19,7 @@ dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6", "pyyaml>=6"]
 ttt = "ttt.__main__:run"
 
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

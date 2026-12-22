@@ -46,6 +46,8 @@ Then open your bot in Telegram, send `/start`, and choose a language.
 | `make restart` | Restart the bot |
 | `make logs` | Follow the logs |
 | `make ps` | Show container status |
+| `make plugins-fetch` | Download the search plugins that aren't bundled (`make up` does this for you) |
+| `make plugins-update` | Check the search plugins for new versions; you review and accept each one (needs Python 3.12+) |
 | `make test` | Run the linter and tests inside a container, with no network |
 | `make lint` | Run the linter only |
 | `make clean` | Remove the container and images (keeps `./data`) |
@@ -126,6 +128,8 @@ All settings are in `.env`. `.env.example` documents each one. The ones you're m
 
 Search uses community qBittorrent search plugins, which are third-party Python code. They run in a separate `search` container that has none of the bot's secrets or data: no `.env`, no `./data`, no ports, a read-only filesystem, no capabilities, and a 640 MB memory cap. Each plugin call runs as its own short-lived process with a 15-second limit and its own memory, CPU and output limits, in a fresh temporary folder, with an empty environment.
 
+Most plugins are bundled in this repository. 19 have no license, so they can't be: `make up` downloads those from their authors instead. If one can't be downloaded, search runs without that site and the next `make up` tries again.
+
 Only pinned copies in `search/plugins/` ever run. Each file's SHA-256 is recorded in `manifest.json`, and a file that doesn't match is refused. `make plugins-update` fetches each plugin's current version, runs a static safety scan, shows you the diff, and updates only what you accept. Nothing updates on its own. The service also runs a test search per plugin at startup and daily, and skips plugins that fail until they recover.
 
 To keep searches quick, a site is stopped once it has returned 100 results, or 5 seconds after its first results (`SEARCH_RESULT_GRACE_SEC`); whatever it found by then is kept. Sites that return nothing get the full 15 seconds. Up to 10 sites are searched at once (`SEARCH_CONCURRENCY`).
@@ -149,6 +153,18 @@ The code is in `src/ttt/`:
 
 `make test` runs the linter and the test suite in a container.
 
+### Contributing
+
+`main` only changes through pull requests, and the `bot` and `search` checks must pass. Run `make test` first, and use [Conventional Commits](https://www.conventionalcommits.org/) for the PR title (e.g. `fix(upload): retry on timeout`): PRs are squash-merged and the title becomes the commit message.
+
+### Versions
+
+Releases follow [Semantic Versioning](https://semver.org/) and are tagged `vX.Y.Z`. A major version means you need to do something when upgrading, such as changing `.env`. The [releases page](https://github.com/darhelm/transmit-to-telegram/releases) lists what changed.
+
 ## Responsible use
 
 You're responsible for what you download. Only download content you have the right to download and share.
+
+## License
+
+[GPL-3.0-or-later](LICENSE). The bundled search plugins were written by other people and keep their own licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
